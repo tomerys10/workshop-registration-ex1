@@ -6,6 +6,10 @@ import patmal.workshops.api.model.Workshop;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * An instructor in the system. Keeps the workshops the instructor leads,
+ * each workshop at most once, and returns them as a copy.
+ */
 public class InstructorImpl extends PersonBase implements Instructor {
 
     private final List<Workshop> workshops = new ArrayList<>();

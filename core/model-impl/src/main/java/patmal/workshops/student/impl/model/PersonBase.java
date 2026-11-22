@@ -2,6 +2,10 @@ package patmal.workshops.student.impl.model;
 
 import patmal.workshops.api.model.Person;
 
+/**
+ * Common base for instructors and students: holds the immutable id, name
+ * and e-mail address shared by every person in the system.
+ */
 public abstract class PersonBase implements Person {
 
     private final String id;

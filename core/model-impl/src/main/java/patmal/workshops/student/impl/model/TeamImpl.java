@@ -7,6 +7,10 @@ import patmal.workshops.api.model.Workshop;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * A team of students working together in a single workshop. A student is
+ * added at most once, and the member list is returned as a copy.
+ */
 public class TeamImpl implements Team {
 
     private final Integer id;

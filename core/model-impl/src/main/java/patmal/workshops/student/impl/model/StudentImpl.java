@@ -7,6 +7,10 @@ import patmal.workshops.api.model.Team;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * A student in the system. A student belongs to at most one team, and the
+ * team name, instructor and team mates are all derived from that team.
+ */
 public class StudentImpl extends PersonBase implements Student {
 
     private Team team;

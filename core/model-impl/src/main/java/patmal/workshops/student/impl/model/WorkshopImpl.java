@@ -5,6 +5,10 @@ import patmal.workshops.api.model.Workshop;
 
 import java.util.Objects;
 
+/**
+ * A workshop in the system. Two workshops are considered the same workshop
+ * when they share the same id, regardless of their name or instructor.
+ */
 public class WorkshopImpl implements Workshop {
 
     private final Integer id;
