@@ -26,6 +26,16 @@
             <groupId>patmal.workshops.student.impl</groupId>
             <artifactId>model-impl</artifactId>
         </dependency>
+        <!-- Spring container and annotations; the version comes from the BOM in the root -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+        <!-- @PostConstruct and @PreDestroy -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+        </dependency>
         <dependency>
             <groupId>commons-validator</groupId>
             <artifactId>commons-validator</artifactId>

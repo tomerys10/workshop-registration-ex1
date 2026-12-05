@@ -274,7 +274,11 @@ first build. Run these commands from the folder that holds the jars:
 mvn install:install-file -Dfile=model-2.0.jar -DgroupId=patmal.workshops -DartifactId=model -Dversion=2.0 -Dpackaging=jar
 mvn install:install-file -Dfile=logic-2.0.jar -DgroupId=patmal.workshops -DartifactId=logic -Dversion=2.0 -Dpackaging=jar
 mvn install:install-file -Dfile=workshop-tester-2.0.jar -DgroupId=patmal.workshops -DartifactId=workshop-tester -Dversion=2.0 -Dpackaging=jar
+mvn install:install-file -Dfile=workshop-tester-3.0.jar -DgroupId=patmal.workshops -DartifactId=workshop-tester -Dversion=3.0 -Dpackaging=jar
 ```
+
+The last line installs the tester of the Spring stage. The build still runs
+tester 2.0 and moves to 3.0 once the system is created through Spring.
 
 In PowerShell, wrap each `-D...` argument in quotes, for example
 `"-DgroupId=patmal.workshops"`; otherwise PowerShell splits it at the dot.
