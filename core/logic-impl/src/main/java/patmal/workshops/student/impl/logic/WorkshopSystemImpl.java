@@ -10,16 +10,18 @@ import java.io.File;
 import java.util.List;
 
 /**
- * The single entry point of the system. It is intentionally thin: every call
- * is delegated to the manager that owns the area (instructors, students,
- * workshops or teams).
+ * The single entry point of the system. It is intentionally thin: it holds no
+ * rules and no data, and every call is delegated to the manager that owns the
+ * area (instructors, students, workshops or teams). All the managers share
+ * one repository, which is the only place that stores the data.
  */
 public class WorkshopSystemImpl implements WorkshopSystem {
 
-    private final InstructorManager instructorManager = new InstructorManager();
-    private final StudentManager studentManager = new StudentManager();
-    private final WorkshopManager workshopManager = new WorkshopManager();
-    private final TeamManager teamManager = new TeamManager(studentManager);
+    private final RepositoryManager repository = new InMemoryRepositoryManager();
+    private final InstructorManager instructorManager = new InstructorManager(repository);
+    private final StudentManager studentManager = new StudentManager(repository);
+    private final WorkshopManager workshopManager = new WorkshopManager(repository);
+    private final TeamManager teamManager = new TeamManager(repository);
     private final JsonExporter jsonExporter = new JsonExporter(instructorManager, studentManager, teamManager);
     private final CsvImporter csvImporter = new CsvImporter(studentManager);
 
@@ -98,12 +100,12 @@ public class WorkshopSystemImpl implements WorkshopSystem {
 
     @Override
     public List<Student> getStudentsOfInstructor(String instructorId) {
-        return teamManager.getStudentsOfInstructor(instructorManager.byId(instructorId));
+        return teamManager.getStudentsOfInstructor(instructorId);
     }
 
     @Override
     public List<Student> getStudentsOfWorkshop(Integer workshopId) {
-        return teamManager.getStudentsOfWorkshop(workshopManager.byId(workshopId));
+        return teamManager.getStudentsOfWorkshop(workshopId);
     }
 
     @Override

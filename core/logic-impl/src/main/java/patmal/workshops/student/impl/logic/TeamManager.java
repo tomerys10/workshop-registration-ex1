@@ -12,25 +12,22 @@ import patmal.workshops.student.impl.model.WorkshopImpl;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
- * Owns the teams: the running id, creation (with full validation before any
- * state change) and the queries that walk over the teams.
+ * The rules of the teams: creation (with full validation before any state
+ * change) and the queries that walk over the teams. The teams and their ids
+ * come from the repository.
  */
 class TeamManager {
 
     private static final Logger log = LogManager.getLogger(TeamManager.class);
 
-    private final Map<Integer, TeamImpl> teams = new LinkedHashMap<>();
-    private final StudentManager studentManager;
-    private int nextTeamId = 1;
+    private final RepositoryManager repository;
 
-    TeamManager(StudentManager studentManager) {
-        this.studentManager = studentManager;
+    TeamManager(RepositoryManager repository) {
+        this.repository = repository;
     }
 
     Team create(String name, Workshop workshop, List<String> members) {
@@ -42,7 +39,7 @@ class TeamManager {
                 throw new IllegalArgumentException(
                         "Student '" + memberId + "' is listed more than once");
             }
-            StudentImpl student = studentManager.byId(memberId);
+            StudentImpl student = repository.findStudent(memberId);
             if (student == null) {
                 log.warn("Rejected team '{}': student '{}' does not exist", name, memberId);
                 throw new IllegalArgumentException(
@@ -57,31 +54,32 @@ class TeamManager {
             resolved.add(student);
         }
 
-        TeamImpl team = new TeamImpl(nextTeamId, name, workshop);
+        // every check passed: only now an id is taken and the state changes
+        TeamImpl team = new TeamImpl(repository.nextTeamId(), name, workshop);
         for (StudentImpl student : resolved) {
             team.addStudent(student);
             student.setTeam(team);
         }
-        teams.put(nextTeamId, team);
-        nextTeamId++;
+        repository.saveTeam(team);
         log.info("Created team {} ('{}') with {} students", team.getId(), name, resolved.size());
         return team;
     }
 
     List<Team> getAll() {
-        return new ArrayList<>(teams.values());
+        return new ArrayList<>(repository.findAllTeams());
     }
 
     TeamImpl byId(Integer id) {
-        return teams.get(id);
+        return repository.findTeam(id);
     }
 
-    List<Student> getStudentsOfInstructor(InstructorImpl instructor) {
+    List<Student> getStudentsOfInstructor(String instructorId) {
         List<Student> result = new ArrayList<>();
+        InstructorImpl instructor = repository.findInstructor(instructorId);
         if (instructor == null) {
             return result;
         }
-        for (TeamImpl team : teams.values()) {
+        for (TeamImpl team : repository.findAllTeams()) {
             Workshop workshop = team.getWorkshop();
             if (workshop != null && workshop.getInstructor() == instructor) {
                 result.addAll(team.getStudents());
@@ -90,12 +88,13 @@ class TeamManager {
         return result;
     }
 
-    List<Student> getStudentsOfWorkshop(WorkshopImpl workshop) {
+    List<Student> getStudentsOfWorkshop(Integer workshopId) {
         List<Student> result = new ArrayList<>();
+        WorkshopImpl workshop = repository.findWorkshop(workshopId);
         if (workshop == null) {
             return result;
         }
-        for (TeamImpl team : teams.values()) {
+        for (TeamImpl team : repository.findAllTeams()) {
             if (workshop.equals(team.getWorkshop())) {
                 result.addAll(team.getStudents());
             }

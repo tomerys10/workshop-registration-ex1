@@ -6,36 +6,39 @@ import patmal.workshops.api.model.Instructor;
 import patmal.workshops.student.impl.model.InstructorImpl;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Owns the instructors: creation, uniqueness of the id and lookups.
+ * The rules of the instructors: creation, uniqueness of the id and lookups.
+ * The instructors themselves are kept in the repository.
  */
 class InstructorManager {
 
     private static final Logger log = LogManager.getLogger(InstructorManager.class);
 
-    private final Map<String, InstructorImpl> instructors = new LinkedHashMap<>();
+    private final RepositoryManager repository;
+
+    InstructorManager(RepositoryManager repository) {
+        this.repository = repository;
+    }
 
     Instructor create(String id, String name, String email) {
         Emails.requireValid(email);
-        if (instructors.containsKey(id)) {
+        if (repository.findInstructor(id) != null) {
             log.warn("Rejected instructor '{}': id already exists", id);
             throw new IllegalArgumentException("An instructor with id '" + id + "' already exists");
         }
         InstructorImpl instructor = new InstructorImpl(id, name, email);
-        instructors.put(id, instructor);
+        repository.saveInstructor(instructor);
         log.info("Created instructor '{}' ({})", id, name);
         return instructor;
     }
 
     List<Instructor> getAll() {
-        return new ArrayList<>(instructors.values());
+        return new ArrayList<>(repository.findAllInstructors());
     }
 
     InstructorImpl byId(String id) {
-        return instructors.get(id);
+        return repository.findInstructor(id);
     }
 }

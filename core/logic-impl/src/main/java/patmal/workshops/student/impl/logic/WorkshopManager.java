@@ -8,35 +8,36 @@ import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.WorkshopImpl;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Owns the workshops: the running id, creation, lookups and the association
- * between a workshop and its instructor.
+ * The rules of the workshops: creation, lookups and the association between
+ * a workshop and its instructor. The workshops and their ids come from the
+ * repository.
  */
 class WorkshopManager {
 
     private static final Logger log = LogManager.getLogger(WorkshopManager.class);
 
-    private final Map<Integer, WorkshopImpl> workshops = new LinkedHashMap<>();
-    private int nextWorkshopId = 1;
+    private final RepositoryManager repository;
+
+    WorkshopManager(RepositoryManager repository) {
+        this.repository = repository;
+    }
 
     Workshop create(String name, String description) {
-        WorkshopImpl workshop = new WorkshopImpl(nextWorkshopId, name, description);
-        workshops.put(nextWorkshopId, workshop);
-        nextWorkshopId++;
+        WorkshopImpl workshop = new WorkshopImpl(repository.nextWorkshopId(), name, description);
+        repository.saveWorkshop(workshop);
         log.info("Created workshop {} ('{}')", workshop.getId(), name);
         return workshop;
     }
 
     List<Workshop> getAll() {
-        return new ArrayList<>(workshops.values());
+        return new ArrayList<>(repository.findAllWorkshops());
     }
 
     WorkshopImpl byId(Integer id) {
-        return workshops.get(id);
+        return repository.findWorkshop(id);
     }
 
     void associateWithInstructor(Instructor instructor, Workshop workshop) {
