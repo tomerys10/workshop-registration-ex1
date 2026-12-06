@@ -2,6 +2,8 @@ package patmal.workshops.student.impl.logic;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.student.impl.model.InstructorImpl;
 
@@ -12,14 +14,17 @@ import java.util.List;
  * The rules of the instructors: creation, uniqueness of the id and lookups.
  * The instructors themselves are kept in the repository.
  */
+@Component
 class InstructorManager {
 
     private static final Logger log = LogManager.getLogger(InstructorManager.class);
 
     private final RepositoryManager repository;
 
+    @Autowired
     InstructorManager(RepositoryManager repository) {
         this.repository = repository;
+        log.info("Bean created: InstructorManager");
     }
 
     Instructor create(String id, String name, String email) {

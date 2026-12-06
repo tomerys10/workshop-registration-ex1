@@ -1,5 +1,9 @@
 package patmal.workshops.student.impl.logic;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
@@ -12,20 +16,38 @@ import java.util.List;
 /**
  * The single entry point of the system. It is intentionally thin: it holds no
  * rules and no data, and every call is delegated to the manager that owns the
- * area (instructors, students, workshops or teams). All the managers share
- * one repository, which is the only place that stores the data.
+ * area (instructors, students, workshops, teams, export or import).
+ *
+ * It is a Spring bean, and so are the managers: the container creates them
+ * and passes them in through the constructor. Nothing here is created with
+ * new.
  */
+@Component
 public class WorkshopSystemImpl implements WorkshopSystem {
 
-    private final RepositoryManager repository = new InMemoryRepositoryManager();
-    private final InstructorManager instructorManager = new InstructorManager(repository);
-    private final StudentManager studentManager = new StudentManager(repository);
-    private final WorkshopManager workshopManager = new WorkshopManager(repository);
-    private final TeamManager teamManager = new TeamManager(repository);
-    private final JsonExporter jsonExporter = new JsonExporter(instructorManager, studentManager, teamManager);
-    private final CsvImporter csvImporter = new CsvImporter(studentManager);
+    private static final Logger log = LogManager.getLogger(WorkshopSystemImpl.class);
 
-    public WorkshopSystemImpl() {
+    private final InstructorManager instructorManager;
+    private final StudentManager studentManager;
+    private final WorkshopManager workshopManager;
+    private final TeamManager teamManager;
+    private final JsonExporter jsonExporter;
+    private final CsvImporter csvImporter;
+
+    @Autowired
+    WorkshopSystemImpl(InstructorManager instructorManager,
+                       StudentManager studentManager,
+                       WorkshopManager workshopManager,
+                       TeamManager teamManager,
+                       JsonExporter jsonExporter,
+                       CsvImporter csvImporter) {
+        this.instructorManager = instructorManager;
+        this.studentManager = studentManager;
+        this.workshopManager = workshopManager;
+        this.teamManager = teamManager;
+        this.jsonExporter = jsonExporter;
+        this.csvImporter = csvImporter;
+        log.info("Bean created: WorkshopSystemImpl (facade)");
     }
 
     @Override

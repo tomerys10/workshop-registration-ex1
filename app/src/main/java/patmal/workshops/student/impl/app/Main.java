@@ -2,10 +2,11 @@ package patmal.workshops.student.impl.app;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Workshop;
-import patmal.workshops.student.impl.logic.WorkshopSystemImpl;
+import patmal.workshops.student.impl.WorkshopConfig;
 
 import java.io.File;
 import java.io.IOException;
@@ -19,6 +20,9 @@ import java.util.List;
 /**
  * workshop-cli: fills a WorkshopSystem with demo data and exports it to
  * instructors.json, students.json and teams.json in the current folder.
+ *
+ * The system is not created here. The Spring container builds it from
+ * WorkshopConfig, and the application only asks the container for it.
  */
 public final class Main {
 
@@ -28,8 +32,16 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        WorkshopSystem system = new WorkshopSystemImpl();
+        // try-with-resources closes the container when the demo is done
+        try (AnnotationConfigApplicationContext context =
+                     new AnnotationConfigApplicationContext(WorkshopConfig.class)) {
+            log.info("Spring container started");
+            runDemo(context.getBean(WorkshopSystem.class), args);
+        }
+        log.info("Spring container closed");
+    }
 
+    private static void runDemo(WorkshopSystem system, String[] args) {
         Instructor dana = system.createInstructor("i1", "Dana Levi", "dana.levi@univ.edu");
         Workshop java = system.createWorkshop("Java Workshop", "From objects to streams");
         Workshop spring = system.createWorkshop("Spring Workshop", "Dependency injection in practice");

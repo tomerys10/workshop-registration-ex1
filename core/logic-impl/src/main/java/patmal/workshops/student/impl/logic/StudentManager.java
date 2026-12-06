@@ -2,6 +2,8 @@ package patmal.workshops.student.impl.logic;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.student.impl.model.StudentImpl;
 
@@ -12,14 +14,17 @@ import java.util.List;
  * The rules of the students: creation, uniqueness of the id, lookups and the
  * free-students query. The students themselves are kept in the repository.
  */
+@Component
 class StudentManager {
 
     private static final Logger log = LogManager.getLogger(StudentManager.class);
 
     private final RepositoryManager repository;
 
+    @Autowired
     StudentManager(RepositoryManager repository) {
         this.repository = repository;
+        log.info("Bean created: StudentManager");
     }
 
     Student create(String id, String name, String email) {

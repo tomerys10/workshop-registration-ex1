@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Person;
 import patmal.workshops.api.model.Student;
@@ -20,7 +22,11 @@ import java.io.UncheckedIOException;
  * Builds the three JSON export documents of API 2.0. Every document is a tree:
  * no object points back to one of its ancestors. A missing relation is written
  * as the JSON value null. Exports never change the system.
+ *
+ * This is the export manager of the system. It reads the data through the
+ * other managers, which Spring passes in.
  */
+@Component
 class JsonExporter {
 
     private static final Logger log = LogManager.getLogger(JsonExporter.class);
@@ -30,12 +36,14 @@ class JsonExporter {
     private final StudentManager studentManager;
     private final TeamManager teamManager;
 
+    @Autowired
     JsonExporter(InstructorManager instructorManager,
                  StudentManager studentManager,
                  TeamManager teamManager) {
         this.instructorManager = instructorManager;
         this.studentManager = studentManager;
         this.teamManager = teamManager;
+        log.info("Bean created: JsonExporter");
     }
 
     /**

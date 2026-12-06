@@ -2,6 +2,8 @@ package patmal.workshops.student.impl.logic;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Workshop;
 import patmal.workshops.student.impl.model.InstructorImpl;
@@ -15,14 +17,17 @@ import java.util.List;
  * a workshop and its instructor. The workshops and their ids come from the
  * repository.
  */
+@Component
 class WorkshopManager {
 
     private static final Logger log = LogManager.getLogger(WorkshopManager.class);
 
     private final RepositoryManager repository;
 
+    @Autowired
     WorkshopManager(RepositoryManager repository) {
         this.repository = repository;
+        log.info("Bean created: WorkshopManager");
     }
 
     Workshop create(String name, String description) {

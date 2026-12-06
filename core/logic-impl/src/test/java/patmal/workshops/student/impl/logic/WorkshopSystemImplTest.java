@@ -1,12 +1,15 @@
 package patmal.workshops.student.impl.logic;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.WorkshopConfig;
 
 import java.util.List;
 
@@ -17,15 +20,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The system is exercised only through the WorkshopSystem interface, exactly
  * like the tester does. Every rejected operation must leave the system as it
- * was.
+ * was. Every test gets a Spring container of its own, so it starts from an
+ * empty system.
  */
 class WorkshopSystemImplTest {
 
+    private AnnotationConfigApplicationContext context;
     private WorkshopSystem system;
 
     @BeforeEach
     void setUp() {
-        system = new WorkshopSystemImpl();
+        context = new AnnotationConfigApplicationContext(WorkshopConfig.class);
+        system = context.getBean(WorkshopSystem.class);
+    }
+
+    @AfterEach
+    void tearDown() {
+        context.close();
     }
 
     @Test

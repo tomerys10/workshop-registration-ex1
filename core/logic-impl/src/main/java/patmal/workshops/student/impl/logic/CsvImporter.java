@@ -5,6 +5,8 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Student;
 
 import java.io.File;
@@ -22,7 +24,11 @@ import java.util.List;
  * id,name,email. Lines are processed in file order; the import stops at the
  * first rejected line (the students before it stay registered). A file that
  * cannot be read results in an UncheckedIOException.
+ *
+ * This is the import manager of the system. Every line goes through the
+ * student manager, so an imported student passes the same rules as any other.
  */
+@Component
 class CsvImporter {
 
     private static final Logger log = LogManager.getLogger(CsvImporter.class);
@@ -30,8 +36,10 @@ class CsvImporter {
 
     private final StudentManager studentManager;
 
+    @Autowired
     CsvImporter(StudentManager studentManager) {
         this.studentManager = studentManager;
+        log.info("Bean created: CsvImporter");
     }
 
     List<Student> importStudents(File source) {

@@ -1,5 +1,8 @@
 package patmal.workshops.student.impl.logic;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.stereotype.Repository;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.model.TeamImpl;
@@ -14,8 +17,14 @@ import java.util.Map;
  * Keeps the data in memory. The maps remember the order of insertion, so
  * every list comes back in the order the objects were created. Ids of
  * workshops and teams start at 1.
+ *
+ * It is a Spring bean: every container has one repository of its own, and
+ * the managers receive it through the RepositoryManager interface.
  */
+@Repository
 class InMemoryRepositoryManager implements RepositoryManager {
+
+    private static final Logger log = LogManager.getLogger(InMemoryRepositoryManager.class);
 
     private final Map<String, InstructorImpl> instructors = new LinkedHashMap<>();
     private final Map<String, StudentImpl> students = new LinkedHashMap<>();
@@ -23,6 +32,10 @@ class InMemoryRepositoryManager implements RepositoryManager {
     private final Map<Integer, TeamImpl> teams = new LinkedHashMap<>();
     private int nextWorkshopId = 1;
     private int nextTeamId = 1;
+
+    InMemoryRepositoryManager() {
+        log.info("Bean created: InMemoryRepositoryManager (empty in-memory repository)");
+    }
 
     @Override
     public void saveInstructor(InstructorImpl instructor) {

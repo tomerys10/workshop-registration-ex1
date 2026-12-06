@@ -2,6 +2,8 @@ package patmal.workshops.student.impl.logic;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
@@ -20,14 +22,17 @@ import java.util.Set;
  * change) and the queries that walk over the teams. The teams and their ids
  * come from the repository.
  */
+@Component
 class TeamManager {
 
     private static final Logger log = LogManager.getLogger(TeamManager.class);
 
     private final RepositoryManager repository;
 
+    @Autowired
     TeamManager(RepositoryManager repository) {
         this.repository = repository;
+        log.info("Bean created: TeamManager");
     }
 
     Team create(String name, Workshop workshop, List<String> members) {
