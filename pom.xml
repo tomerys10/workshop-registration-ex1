@@ -20,7 +20,7 @@
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <api.version>2.0</api.version>
-        <tester.version>2.0</tester.version>
+        <tester.version>3.0</tester.version>
         <spring.version>6.2.19</spring.version>
         <jakarta-annotation.version>2.1.1</jakarta-annotation.version>
         <commons-validator.version>1.11.0</commons-validator.version>
