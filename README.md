@@ -318,6 +318,3 @@ java -cp "workshop-tester-3.0.jar;workshop-cli.jar" patmal.workshops.main.Main
 | `core/logic-impl` | `WorkshopSystemImpl`, the four managers, `Emails`, `JsonExporter`, `CsvImporter` |
 | `app` | `Main`, `log4j2.xml`, `students.csv`, and the `workshop-cli.jar` build |
 | `docs` | Images used by this README |
-
-All packages start with `patmal.workshops.student.impl`. The given interfaces
-are used exactly as provided and are never modified.
