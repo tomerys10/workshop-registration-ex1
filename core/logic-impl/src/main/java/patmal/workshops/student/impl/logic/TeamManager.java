@@ -1,9 +1,12 @@
 package patmal.workshops.student.impl.logic;
 
+import jakarta.annotation.PostConstruct;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
@@ -21,6 +24,10 @@ import java.util.Set;
  * The rules of the teams: creation (with full validation before any state
  * change) and the queries that walk over the teams. The teams and their ids
  * come from the repository.
+ *
+ * The limits on the size of a team and on the students of one instructor are
+ * settings of the system. They arrive from application.properties through
+ * @Value, and the numbers themselves are not written in the code.
  */
 @Component
 class TeamManager {
@@ -28,35 +35,87 @@ class TeamManager {
     private static final Logger log = LogManager.getLogger(TeamManager.class);
 
     private final RepositoryManager repository;
+    private final int minTeamSize;
+    private final int maxTeamSize;
+    private final int maxStudentsPerInstructor;
 
     @Autowired
-    TeamManager(RepositoryManager repository) {
+    TeamManager(RepositoryManager repository,
+                @Value("${team.min-students:1}") int minTeamSize,
+                @Value("${team.max-students:3}") int maxTeamSize,
+                @Value("${instructor.max-students:5}") int maxStudentsPerInstructor) {
         this.repository = repository;
+        this.minTeamSize = minTeamSize;
+        this.maxTeamSize = maxTeamSize;
+        this.maxStudentsPerInstructor = maxStudentsPerInstructor;
         log.info("Bean created: TeamManager");
     }
 
+    /**
+     * Runs once, right after the container built this bean. Settings that do
+     * not make sense stop the container from starting, so the system never
+     * runs with limits that cannot be kept.
+     */
+    @PostConstruct
+    void checkSettings() {
+        log.info("Settings read: team.min-students={}, team.max-students={}, instructor.max-students={}",
+                minTeamSize, maxTeamSize, maxStudentsPerInstructor);
+        if (minTeamSize <= 0) {
+            throw new IllegalStateException(
+                    "team.min-students must be a positive number, but it is " + minTeamSize);
+        }
+        if (maxTeamSize < minTeamSize) {
+            throw new IllegalStateException(
+                    "team.max-students (" + maxTeamSize + ") is smaller than team.min-students ("
+                            + minTeamSize + ")");
+        }
+        if (maxStudentsPerInstructor < minTeamSize) {
+            throw new IllegalStateException(
+                    "instructor.max-students (" + maxStudentsPerInstructor
+                            + ") is smaller than team.min-students (" + minTeamSize
+                            + "), so no team could ever be created");
+        }
+    }
+
     Team create(String name, Workshop workshop, List<String> members) {
+        int size = members == null ? 0 : members.size();
+        if (size < minTeamSize) {
+            throw rejected(name, "A team needs at least " + minTeamSize
+                    + " students, but " + size + " were given");
+        }
+        if (size > maxTeamSize) {
+            throw rejected(name, "A team has at most " + maxTeamSize
+                    + " students, but " + size + " were given");
+        }
+        // a fixed rule, not a setting: a team registers only to a workshop with an instructor
+        if (workshop == null || workshop.getInstructor() == null) {
+            throw rejected(name, "The workshop has no instructor yet");
+        }
+
         Set<String> seen = new HashSet<>();
         List<StudentImpl> resolved = new ArrayList<>();
         for (String memberId : members) {
             if (!seen.add(memberId)) {
-                log.warn("Rejected team '{}': student '{}' listed more than once", name, memberId);
-                throw new IllegalArgumentException(
-                        "Student '" + memberId + "' is listed more than once");
+                throw rejected(name, "Student '" + memberId + "' is listed more than once");
             }
             StudentImpl student = repository.findStudent(memberId);
             if (student == null) {
-                log.warn("Rejected team '{}': student '{}' does not exist", name, memberId);
-                throw new IllegalArgumentException(
-                        "Student '" + memberId + "' does not exist");
+                throw rejected(name, "Student '" + memberId + "' does not exist");
             }
             if (student.getTeam() != null) {
-                log.warn("Rejected team '{}': student '{}' already in a team", name, memberId);
-                throw new IllegalArgumentException(
-                        "Student '" + memberId + "' is already in team '"
-                                + student.getTeam().getName() + "'");
+                throw rejected(name, "Student '" + memberId + "' is already in team '"
+                        + student.getTeam().getName() + "'");
             }
             resolved.add(student);
+        }
+
+        // the limit is on the students of the instructor, over all of their workshops
+        Instructor instructor = workshop.getInstructor();
+        int current = countStudentsOf(instructor);
+        if (current + resolved.size() > maxStudentsPerInstructor) {
+            throw rejected(name, "Instructor '" + instructor.getId() + "' already has " + current
+                    + " students and " + resolved.size() + " more would pass the limit of "
+                    + maxStudentsPerInstructor);
         }
 
         // every check passed: only now an id is taken and the state changes
@@ -68,6 +127,26 @@ class TeamManager {
         repository.saveTeam(team);
         log.info("Created team {} ('{}') with {} students", team.getId(), name, resolved.size());
         return team;
+    }
+
+    /**
+     * Logs the rejection and builds the exception for it. Nothing changed in
+     * the system and no id was taken when this is called.
+     */
+    private IllegalArgumentException rejected(String teamName, String reason) {
+        log.warn("Rejected team '{}': {}", teamName, reason);
+        return new IllegalArgumentException(reason);
+    }
+
+    private int countStudentsOf(Instructor instructor) {
+        int count = 0;
+        for (TeamImpl team : repository.findAllTeams()) {
+            Workshop workshop = team.getWorkshop();
+            if (workshop != null && workshop.getInstructor() == instructor) {
+                count += team.getStudents().size();
+            }
+        }
+        return count;
     }
 
     List<Team> getAll() {

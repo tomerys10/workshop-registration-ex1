@@ -65,7 +65,9 @@ class WorkshopSystemImplTest {
 
     @Test
     void teamWithUnknownMemberIsRejectedAtomically() {
+        Instructor dana = system.createInstructor("i1", "Dana", "dana@univ.edu");
         Workshop workshop = system.createWorkshop("Java", "basics");
+        system.associateWorkshopWithInstructor(dana, workshop);
         system.createStudent("s1", "Alice", "alice@students.edu");
 
         assertThrows(IllegalArgumentException.class,
@@ -107,8 +109,11 @@ class WorkshopSystemImplTest {
 
     @Test
     void studentsOfWorkshopAreCollectedFromItsTeams() {
+        Instructor dana = system.createInstructor("i1", "Dana", "dana@univ.edu");
         Workshop java = system.createWorkshop("Java", "basics");
         Workshop spring = system.createWorkshop("Spring", "advanced");
+        system.associateWorkshopWithInstructor(dana, java);
+        system.associateWorkshopWithInstructor(dana, spring);
         system.createStudent("s1", "Alice", "alice@students.edu");
         system.createStudent("s2", "Bob", "bob@students.edu");
         system.createStudent("s3", "Carol", "carol@students.edu");
