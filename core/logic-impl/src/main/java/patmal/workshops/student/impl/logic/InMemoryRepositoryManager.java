@@ -1,5 +1,6 @@
 package patmal.workshops.student.impl.logic;
 
+import jakarta.annotation.PreDestroy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Repository;
@@ -35,6 +36,17 @@ class InMemoryRepositoryManager implements RepositoryManager {
 
     InMemoryRepositoryManager() {
         log.info("Bean created: InMemoryRepositoryManager (empty in-memory repository)");
+    }
+
+    /**
+     * Runs once, when the container closes and before this bean is thrown
+     * away. It only reports what the repository held at that moment; the
+     * data itself is not touched.
+     */
+    @PreDestroy
+    void logContentsOnClose() {
+        log.info("Container closing: the repository held {} students, {} teams, {} workshops and {} instructors",
+                students.size(), teams.size(), workshops.size(), instructors.size());
     }
 
     @Override
