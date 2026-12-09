@@ -8,10 +8,11 @@ entirely in memory and is used through a single Java entry point,
 `WorkshopSystem`.
 
 The project grows over a series of exercises. It started as a plain Java
-implementation of a given API, and has since become a multi-module Maven
-build with external libraries, JSON export, CSV import and a runnable
-command line application. Each stage is marked by a git tag:
-`EX1-Vanilla` for the first, `EX2-Maven-Evolution` for the current one.
+implementation of a given API, became a multi-module Maven build with
+external libraries, JSON export, CSV import and a runnable command line
+application, and is now put together by the Spring container. Each stage is
+marked by a git tag: `EX1-Vanilla` for the first, `EX2-Maven-Evolution` for
+the second and `EX3-Spring-Evolution` for the current one.
 
 ---
 
@@ -153,12 +154,12 @@ inherited by every module.
 ### A thinner entry point
 
 As the system grew, a single class holding all of the logic would have become
-hard to follow. `WorkshopSystemImpl` is now a thin facade: it keeps its public
-no-argument constructor, so it can still be found and created automatically,
-and it delegates every call to the class that owns that area.
-`InstructorManager`, `StudentManager`, `WorkshopManager` and `TeamManager`
-each hold their own objects and rules, while `JsonExporter` and `CsvImporter`
-handle the file formats.
+hard to follow. `WorkshopSystemImpl` became a thin facade that delegates every
+call to the class that owns that area: `InstructorManager`, `StudentManager`,
+`WorkshopManager` and `TeamManager` for the rules of each area, and
+`JsonExporter` and `CsvImporter` for the file formats. At this stage the
+facade still created the managers itself and each manager kept its own
+objects; Part 3 changes both.
 
 ### New capabilities and the libraries behind them
 
@@ -257,8 +258,178 @@ logic: workshop equality by id, team mates that never include the student
 himself, defensive copies, rejected operations that leave the system
 untouched, atomic team creation and moving a workshop between instructors.
 After the jar is packaged, the course tester runs against it in the `verify`
-phase with the exec plugin, and a failing scenario fails the whole build. The
-current result is 15 of 15 scenarios and 201 of 201 checks.
+phase with the exec plugin, and a failing scenario fails the whole build. At
+this stage the result was 15 of 15 scenarios and 201 of 201 checks.
+
+---
+
+## Part 3 – Moving to the Spring container
+
+The third exercise changed how the system is put together, not what it does.
+Until now the facade created its managers with `new` and wired them by hand.
+Now the objects of the system are created, configured and connected by the
+Spring container. Only Spring core is used: no Spring Boot and no database.
+The exercise also added limits on teams, and these are settings of the
+system rather than numbers written in the code.
+
+### Three layers
+
+```mermaid
+flowchart TD
+    FACADE["WorkshopSystemImpl<br/>facade: only delegates"]
+
+    subgraph managers["managers: the rules"]
+        IM["InstructorManager"]
+        SM["StudentManager"]
+        WM["WorkshopManager"]
+        TM["TeamManager"]
+        JE["JsonExporter"]
+        CI["CsvImporter"]
+    end
+
+    REPO["RepositoryManager (interface)<br/>InMemoryRepositoryManager"]
+    PROPS(["application.properties"])
+
+    FACADE --> managers
+    IM --> REPO
+    SM --> REPO
+    WM --> REPO
+    TM --> REPO
+    PROPS -. "@Value" .-> TM
+```
+
+The logic is organised in three layers, and each has one job.
+`WorkshopSystemImpl` is the facade: it holds no rules and no data, and passes
+every call to the manager that owns the area. The managers hold the rules:
+validation, the limits and building the objects. There is one for
+instructors, one for students, one for workshops and one for teams, and the
+JSON export and the CSV import are managers as well. Below them is the
+repository, the only place that stores and finds data, and the one that hands
+out the ids of workshops and teams.
+
+The repository is an interface, `RepositoryManager`, with one implementation
+that keeps the data in maps in memory. The managers know only the interface,
+so a later stage can replace the in-memory implementation with a database
+without changing them.
+
+### Beans and injection
+
+The facade, the managers and the repository are Spring beans. The facade and
+the managers are marked `@Component` and the repository `@Repository`, and
+each one declares what it needs as constructor parameters, on a constructor
+marked `@Autowired`. The container reads these constructors, creates the
+beans in the right order and passes every one its dependencies, so none of
+them is created with `new` anywhere in the code. The model classes
+(`StudentImpl`, `TeamImpl` and the others) are not beans: they are plain
+objects that the managers create when they are needed.
+
+One configuration class, `WorkshopConfig`, tells the container how the system
+is built. It is marked `@Configuration`, finds the beans by scanning the logic
+package with `@ComponentScan`, and loads the settings file with
+`@PropertySource`.
+
+Spring joined the build the same way as every other library. The Spring
+Framework BOM is imported into the root `dependencyManagement` with its
+version in a property, so every Spring module has the same version, and
+`logic-impl` names `spring-context` without a version. The
+`jakarta.annotation-api` library supplies `@PostConstruct` and `@PreDestroy`.
+
+### New rules and their settings
+
+`createTeam` checks four new rules. A team has at least one student and at
+most three. The students of one instructor, counted over all of that
+instructor's workshops, are at most five; the limit is on students, not on
+teams. And a team can register only to a workshop that already has an
+instructor. As with every earlier rule, a team that breaks one of them is
+rejected with an `IllegalArgumentException`, changes nothing and does not use
+up a team id.
+
+The three numbers are not written in the code. They are kept in
+`application.properties`, in the resources of `logic-impl`:
+
+```properties
+team.min-students=1
+team.max-students=3
+instructor.max-students=5
+```
+
+`TeamManager` receives them through its constructor with `@Value`, for
+example `@Value("${team.max-students:3}")`. Right after the bean is built, a
+`@PostConstruct` method logs the settings that were read and checks that they
+make sense. A minimum that is larger than the maximum, for example, stops the
+container from starting, so the system never runs with limits that cannot be
+kept. The rule that a workshop needs an instructor is fixed and is not a
+setting.
+
+### The bridge
+
+Not every program that uses the system is a Spring program. The course tester
+works with the API only, and it cannot create a bean with `new`, because the
+dependencies of a bean are supplied by the container. `WorkshopSystemFactory`
+is the bridge for such code: its static `create()` method starts a container
+from `WorkshopConfig` and returns the `WorkshopSystem` bean as an ordinary API
+object. Every call starts a new container, so every system has a repository
+of its own and two systems never see each other's data. Nothing is kept in a
+static field.
+
+### The application
+
+`Main` does not use the bridge. It starts the container itself with
+`AnnotationConfigApplicationContext`, asks it for the `WorkshopSystem` bean
+and runs the same demo as before. The container is opened in a
+try-with-resources block, so it is closed when the demo ends. The log shows
+the whole life of the container: the beans being created, the settings being
+read and, from a `@PreDestroy` method in the repository, what the system held
+at the moment the container closed.
+
+```text
+INFO  InMemoryRepositoryManager - Bean created: InMemoryRepositoryManager (empty in-memory repository)
+INFO  TeamManager - Bean created: TeamManager
+INFO  TeamManager - Settings read: team.min-students=1, team.max-students=3, instructor.max-students=5
+INFO  WorkshopSystemImpl - Bean created: WorkshopSystemImpl (facade)
+INFO  Main - Spring container started
+...
+INFO  TeamManager - Created team 1 ('Alpha') with 3 students
+...
+INFO  InMemoryRepositoryManager - Container closing: the repository held 4 students, 1 teams, 2 workshops and 1 instructors
+INFO  Main - Spring container closed
+```
+
+### Overriding a setting from the command line
+
+A setting can be changed for a single run without touching any file:
+
+```
+java -Dteam.max-students=2 -jar app/target/workshop-cli.jar
+```
+
+The team of the demo has three students, so with a maximum of two it is
+rejected, and the run stops there with the exception of the rejected call:
+
+```text
+INFO  TeamManager - Settings read: team.min-students=1, team.max-students=2, instructor.max-students=5
+WARN  TeamManager - Rejected team 'Alpha': A team has at most 2 students, but 3 were given
+```
+
+This works because Spring does not read a value straight from the file. It
+asks its environment, which is an ordered list of property sources. The JVM
+system properties, which is where every `-D` argument goes, and the
+environment variables of the operating system are in that list from the
+start, and `@PropertySource` adds `application.properties` after them. When
+`${team.max-students:3}` is resolved, the sources are asked in order and the
+first one that has the key wins. A `-D` value is therefore found before the
+file, and the file before the default that is written in `@Value`.
+
+### Quality checks
+
+The unit tests now get their system from the container, and new ones cover
+this stage: the size limits of a team, the limit of an instructor over
+several workshops, a workshop without an instructor, settings that do not
+make sense, and the independence of two systems created by the bridge. The
+build runs version 3.0 of the course tester, which reaches the system only
+through the bridge, and the result is 19 of 19 scenarios and 238 of 238
+checks. Changing `team.max-students` to 4 in the properties file fails the
+build, as it should.
 
 ---
 
@@ -315,6 +486,6 @@ java -cp "workshop-tester-3.0.jar;workshop-cli.jar" patmal.workshops.main.Main
 | Module | Content |
 |---|---|
 | `core/model-impl` | `PersonBase`, `InstructorImpl`, `StudentImpl`, `WorkshopImpl`, `TeamImpl` |
-| `core/logic-impl` | `WorkshopSystemImpl`, the four managers, `Emails`, `JsonExporter`, `CsvImporter` |
+| `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, `application.properties` |
 | `app` | `Main`, `log4j2.xml`, `students.csv`, and the `workshop-cli.jar` build |
 | `docs` | Images used by this README |
