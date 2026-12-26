@@ -42,6 +42,12 @@ public class StudentImpl extends PersonBase implements Student {
         return mates;
     }
 
+    /** Preferences are not stored yet, so every student reports none. */
+    @Override
+    public List<Integer> getPreferredWorkshopIds() {
+        return new ArrayList<>();
+    }
+
     public Team getTeam() {
         return team;
     }

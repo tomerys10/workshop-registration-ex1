@@ -125,8 +125,8 @@ flowchart TD
         APP["app<br/>Main + uber jar workshop-cli.jar"]
     end
 
-    MODEL_API(["model 2.0 (given API)"])
-    LOGIC_API(["logic 2.0 (given API)"])
+    MODEL_API(["model 3.0 (given API)"])
+    LOGIC_API(["logic 3.0 (given API)"])
     TESTER(["workshop-tester 3.0 (given)"])
 
     MI --> MODEL_API
@@ -442,8 +442,8 @@ into the local Maven repository (`~/.m2`) once on every computer, before the
 first build. Run these commands from the folder that holds the jars:
 
 ```
-mvn install:install-file -Dfile=model-2.0.jar -DgroupId=patmal.workshops -DartifactId=model -Dversion=2.0 -Dpackaging=jar
-mvn install:install-file -Dfile=logic-2.0.jar -DgroupId=patmal.workshops -DartifactId=logic -Dversion=2.0 -Dpackaging=jar
+mvn install:install-file -Dfile=model-3.0.jar -DgroupId=patmal.workshops -DartifactId=model -Dversion=3.0 -Dpackaging=jar
+mvn install:install-file -Dfile=logic-3.0.jar -DgroupId=patmal.workshops -DartifactId=logic -Dversion=3.0 -Dpackaging=jar
 mvn install:install-file -Dfile=workshop-tester-3.0.jar -DgroupId=patmal.workshops -DartifactId=workshop-tester -Dversion=3.0 -Dpackaging=jar
 ```
 
