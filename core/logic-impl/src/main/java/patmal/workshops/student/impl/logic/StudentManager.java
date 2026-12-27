@@ -8,11 +8,14 @@ import patmal.workshops.api.model.Student;
 import patmal.workshops.student.impl.model.StudentImpl;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * The rules of the students: creation, uniqueness of the id, lookups and the
- * free-students query. The students themselves are kept in the repository.
+ * The rules of the students: creation, uniqueness of the id, lookups, the
+ * free-students query and the workshop preferences. The students themselves
+ * are kept in the repository.
  */
 @Component
 class StudentManager {
@@ -55,5 +58,62 @@ class StudentManager {
             }
         }
         return free;
+    }
+
+    /**
+     * Replaces the preferences of a student. Everything is checked before
+     * anything changes: when the request is rejected the student keeps the
+     * preferences he or she had.
+     */
+    Student updatePreferences(String studentId, List<Integer> workshopIds) {
+        StudentImpl student = repository.findStudent(studentId);
+        if (student == null) {
+            throw rejectedPreferences(studentId, "Student '" + studentId + "' does not exist");
+        }
+        if (workshopIds == null) {
+            throw rejectedPreferences(studentId, "The list of preferred workshops is missing");
+        }
+
+        Set<Integer> preferred = new LinkedHashSet<>();
+        for (Integer workshopId : workshopIds) {
+            if (workshopId == null) {
+                throw rejectedPreferences(studentId, "A preferred workshop has no id");
+            }
+            if (!preferred.add(workshopId)) {
+                throw rejectedPreferences(studentId, "Workshop " + workshopId + " is listed more than once");
+            }
+            if (repository.findWorkshop(workshopId) == null) {
+                throw rejectedPreferences(studentId, "Workshop " + workshopId + " does not exist");
+            }
+        }
+
+        // every check passed: only now the preferences change
+        student.setPreferredWorkshopIds(preferred);
+        log.info("Student '{}' now prefers the workshops {}", studentId, preferred);
+        return student;
+    }
+
+    /**
+     * Logs the rejection and builds the exception for it. Nothing changed in
+     * the system when this is called.
+     */
+    private IllegalArgumentException rejectedPreferences(String studentId, String reason) {
+        log.warn("Rejected preferences of student '{}': {}", studentId, reason);
+        return new IllegalArgumentException(reason);
+    }
+
+    /**
+     * The other side of the preferences: the students that have the workshop
+     * among their preferences, whether they are in a team or not. A workshop
+     * that does not exist has no interested students.
+     */
+    List<Student> getInterestedIn(Integer workshopId) {
+        List<Student> interested = new ArrayList<>();
+        for (StudentImpl student : repository.findAllStudents()) {
+            if (student.prefersWorkshop(workshopId)) {
+                interested.add(student);
+            }
+        }
+        return interested;
     }
 }

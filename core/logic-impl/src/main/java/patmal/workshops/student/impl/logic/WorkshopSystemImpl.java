@@ -130,7 +130,17 @@ public class WorkshopSystemImpl implements WorkshopSystem {
         return teamManager.getStudentsOfWorkshop(workshopId);
     }
 
-    // The operations added by API 3.0. They are declared so that the project
+    @Override
+    public Student updateStudentPreferences(String studentId, List<Integer> workshopIds) {
+        return studentManager.updatePreferences(studentId, workshopIds);
+    }
+
+    @Override
+    public List<Student> getStudentsInterestedInWorkshop(Integer workshopId) {
+        return studentManager.getInterestedIn(workshopId);
+    }
+
+    // The delete operations of API 3.0. They are declared so that the project
     // compiles against the new interfaces, and are not implemented yet.
 
     @Override
@@ -141,16 +151,6 @@ public class WorkshopSystemImpl implements WorkshopSystem {
     @Override
     public void deleteTeam(Integer id) {
         throw new UnsupportedOperationException("deleteTeam is not implemented yet");
-    }
-
-    @Override
-    public Student updateStudentPreferences(String studentId, List<Integer> workshopIds) {
-        throw new UnsupportedOperationException("updateStudentPreferences is not implemented yet");
-    }
-
-    @Override
-    public List<Student> getStudentsInterestedInWorkshop(Integer workshopId) {
-        throw new UnsupportedOperationException("getStudentsInterestedInWorkshop is not implemented yet");
     }
 
     @Override

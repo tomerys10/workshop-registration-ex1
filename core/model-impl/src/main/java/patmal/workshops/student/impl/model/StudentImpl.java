@@ -5,15 +5,24 @@ import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A student in the system. A student belongs to at most one team, and the
  * team name, instructor and team mates are all derived from that team.
+ *
+ * A student also has preferences: the ids of the workshops he or she would
+ * like to join. They are a set, they are independent of the team, and they
+ * are kept only here; the students that prefer a workshop are found by
+ * asking the students.
  */
 public class StudentImpl extends PersonBase implements Student {
 
     private Team team;
+    private final Set<Integer> preferredWorkshopIds = new LinkedHashSet<>();
 
     public StudentImpl(String id, String name, String email) {
         super(id, name, email);
@@ -42,10 +51,23 @@ public class StudentImpl extends PersonBase implements Student {
         return mates;
     }
 
-    /** Preferences are not stored yet, so every student reports none. */
+    /**
+     * The workshops the student would like to join. The list is a copy, so
+     * changing it does not change the student.
+     */
     @Override
     public List<Integer> getPreferredWorkshopIds() {
-        return new ArrayList<>();
+        return new ArrayList<>(preferredWorkshopIds);
+    }
+
+    /** Replaces all the preferences of the student with the given ones. */
+    public void setPreferredWorkshopIds(Collection<Integer> workshopIds) {
+        preferredWorkshopIds.clear();
+        preferredWorkshopIds.addAll(workshopIds);
+    }
+
+    public boolean prefersWorkshop(Integer workshopId) {
+        return preferredWorkshopIds.contains(workshopId);
     }
 
     public Team getTeam() {

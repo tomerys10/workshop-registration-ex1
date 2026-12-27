@@ -52,4 +52,27 @@ class StudentImplTest {
         assertEquals(dana, alice.getInstructor());
         assertEquals("Alpha", alice.getTeamName());
     }
+
+    @Test
+    void newStudentHasNoPreferencesAndSettingThemReplacesTheOldOnes() {
+        StudentImpl alice = new StudentImpl("s1", "Alice", "alice@students.edu");
+        assertTrue(alice.getPreferredWorkshopIds().isEmpty());
+
+        alice.setPreferredWorkshopIds(List.of(1, 2));
+        alice.setPreferredWorkshopIds(List.of(2, 3));
+
+        assertEquals(List.of(2, 3), alice.getPreferredWorkshopIds());
+        assertTrue(alice.prefersWorkshop(3));
+        assertFalse(alice.prefersWorkshop(1));
+    }
+
+    @Test
+    void theReturnedPreferencesAreACopy() {
+        StudentImpl alice = new StudentImpl("s1", "Alice", "alice@students.edu");
+        alice.setPreferredWorkshopIds(List.of(1));
+
+        alice.getPreferredWorkshopIds().add(7);
+
+        assertEquals(List.of(1), alice.getPreferredWorkshopIds());
+    }
 }
