@@ -75,4 +75,15 @@ class StudentImplTest {
 
         assertEquals(List.of(1), alice.getPreferredWorkshopIds());
     }
+
+    @Test
+    void removingAPreferenceTellsWhetherTheStudentHadIt() {
+        StudentImpl alice = new StudentImpl("s1", "Alice", "alice@students.edu");
+        alice.setPreferredWorkshopIds(List.of(1, 2));
+
+        assertTrue(alice.removePreferredWorkshop(1));
+        assertFalse(alice.removePreferredWorkshop(9));
+
+        assertEquals(List.of(2), alice.getPreferredWorkshopIds());
+    }
 }

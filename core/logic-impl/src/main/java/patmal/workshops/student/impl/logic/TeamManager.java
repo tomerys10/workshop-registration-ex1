@@ -22,8 +22,8 @@ import java.util.Set;
 
 /**
  * The rules of the teams: creation (with full validation before any state
- * change) and the queries that walk over the teams. The teams and their ids
- * come from the repository.
+ * change), deletion and the queries that walk over the teams. The teams and
+ * their ids come from the repository.
  *
  * The limits on the size of a team and on the students of one instructor are
  * settings of the system. They arrive from application.properties through
@@ -87,6 +87,10 @@ class TeamManager {
             throw rejected(name, "A team has at most " + maxTeamSize
                     + " students, but " + size + " were given");
         }
+        // a workshop object that was deleted in the meantime is not a workshop of the system
+        if (workshop != null && repository.findWorkshop(workshop.getId()) != workshop) {
+            throw rejected(name, "Workshop " + workshop.getId() + " does not exist");
+        }
         // a fixed rule, not a setting: a team registers only to a workshop with an instructor
         if (workshop == null || workshop.getInstructor() == null) {
             throw rejected(name, "The workshop has no instructor yet");
@@ -147,6 +151,48 @@ class TeamManager {
             }
         }
         return count;
+    }
+
+    /**
+     * Deletes a team. Its students become free and are not deleted; the
+     * workshop and its instructor stay. The students of an instructor are
+     * counted from the teams, so the instructor has room again right away.
+     */
+    void delete(Integer id) {
+        TeamImpl team = repository.findTeam(id);
+        if (team == null) {
+            log.warn("Rejected deletion of team {}: it does not exist", id);
+            throw new IllegalArgumentException("Team " + id + " does not exist");
+        }
+        int freed = remove(team);
+        log.info("Deleted team {} ('{}'): {} students are free again", id, team.getName(), freed);
+    }
+
+    /**
+     * Deletes every team of the workshop, and returns how many there were.
+     * It is the part of deleting a workshop that belongs to the teams.
+     */
+    int deleteAllOf(Workshop workshop) {
+        int deleted = 0;
+        for (TeamImpl team : repository.findAllTeams()) {
+            if (workshop.equals(team.getWorkshop())) {
+                remove(team);
+                log.info("Deleted team {} ('{}') together with workshop {}",
+                        team.getId(), team.getName(), workshop.getId());
+                deleted++;
+            }
+        }
+        return deleted;
+    }
+
+    /** Frees the students of the team and forgets the team. */
+    private int remove(TeamImpl team) {
+        List<Student> members = team.getStudents();
+        for (Student member : members) {
+            ((StudentImpl) member).setTeam(null);
+        }
+        repository.deleteTeam(team.getId());
+        return members.size();
     }
 
     List<Team> getAll() {

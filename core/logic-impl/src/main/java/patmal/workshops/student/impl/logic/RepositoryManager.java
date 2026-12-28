@@ -15,7 +15,9 @@ import java.util.List;
  *
  * A find method returns null when nothing is stored under the given key. A
  * findAll method returns the objects in the order they were saved, as a list
- * the caller is free to change.
+ * the caller is free to change. A delete method only forgets the object
+ * itself: what else has to change with it is a rule, and belongs to the
+ * managers.
  */
 interface RepositoryManager {
 
@@ -44,6 +46,12 @@ interface RepositoryManager {
     List<WorkshopImpl> findAllWorkshops();
 
     /**
+     * Forgets the workshop that is stored under the id. Its id is not handed
+     * out again.
+     */
+    void deleteWorkshop(Integer id);
+
+    /**
      * Hands out the id of the next team. Every call uses up one id, so it is
      * called only after the team passed all of its checks.
      */
@@ -54,4 +62,10 @@ interface RepositoryManager {
     TeamImpl findTeam(Integer id);
 
     List<TeamImpl> findAllTeams();
+
+    /**
+     * Forgets the team that is stored under the id. Its id is not handed out
+     * again.
+     */
+    void deleteTeam(Integer id);
 }

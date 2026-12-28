@@ -13,9 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The rules of the workshops: creation, lookups and the association between
- * a workshop and its instructor. The workshops and their ids come from the
- * repository.
+ * The rules of the workshops: creation, lookups, the association between a
+ * workshop and its instructor, and deletion. The workshops and their ids
+ * come from the repository.
+ *
+ * Deleting a workshop reaches into the teams and into the preferences of the
+ * students. Those parts are done by the managers that own them, which Spring
+ * passes in.
  */
 @Component
 class WorkshopManager {
@@ -23,10 +27,14 @@ class WorkshopManager {
     private static final Logger log = LogManager.getLogger(WorkshopManager.class);
 
     private final RepositoryManager repository;
+    private final TeamManager teamManager;
+    private final StudentManager studentManager;
 
     @Autowired
-    WorkshopManager(RepositoryManager repository) {
+    WorkshopManager(RepositoryManager repository, TeamManager teamManager, StudentManager studentManager) {
         this.repository = repository;
+        this.teamManager = teamManager;
+        this.studentManager = studentManager;
         log.info("Bean created: WorkshopManager");
     }
 
@@ -49,6 +57,12 @@ class WorkshopManager {
         InstructorImpl instructorImpl = (InstructorImpl) instructor;
         WorkshopImpl workshopImpl = (WorkshopImpl) workshop;
 
+        // a workshop object that was deleted in the meantime is not a workshop of the system
+        if (workshopImpl != null && repository.findWorkshop(workshopImpl.getId()) != workshopImpl) {
+            log.warn("Rejected association of workshop {}: it does not exist", workshopImpl.getId());
+            throw new IllegalArgumentException("Workshop " + workshopImpl.getId() + " does not exist");
+        }
+
         Instructor previous = workshopImpl.getInstructor();
         if (previous instanceof InstructorImpl && previous != instructorImpl) {
             ((InstructorImpl) previous).removeWorkshop(workshopImpl);
@@ -56,5 +70,29 @@ class WorkshopManager {
         workshopImpl.setInstructor(instructorImpl);
         instructorImpl.addWorkshop(workshopImpl);
         log.info("Associated workshop {} with instructor '{}'", workshopImpl.getId(), instructorImpl.getId());
+    }
+
+    /**
+     * Deletes a workshop with everything that depends on it: its teams are
+     * deleted and their students become free, it disappears from the
+     * preferences of every student, and it leaves the workshops of its
+     * instructor. The students and the instructor are not deleted.
+     */
+    void delete(Integer id) {
+        WorkshopImpl workshop = repository.findWorkshop(id);
+        if (workshop == null) {
+            log.warn("Rejected deletion of workshop {}: it does not exist", id);
+            throw new IllegalArgumentException("Workshop " + id + " does not exist");
+        }
+
+        // the only check passed: from here on nothing can fail
+        int teams = teamManager.deleteAllOf(workshop);
+        int preferences = studentManager.forgetWorkshop(id);
+        if (workshop.getInstructor() instanceof InstructorImpl instructor) {
+            instructor.removeWorkshop(workshop);
+        }
+        repository.deleteWorkshop(id);
+        log.info("Deleted workshop {} ('{}'): {} teams were deleted, and {} students preferred it",
+                id, workshop.getName(), teams, preferences);
     }
 }

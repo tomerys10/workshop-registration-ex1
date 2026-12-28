@@ -17,7 +17,8 @@ import java.util.Map;
 /**
  * Keeps the data in memory. The maps remember the order of insertion, so
  * every list comes back in the order the objects were created. Ids of
- * workshops and teams start at 1.
+ * workshops and teams start at 1 and only grow, so the id of a deleted
+ * workshop or team is never used again.
  *
  * It is a Spring bean: every container has one repository of its own, and
  * the managers receive it through the RepositoryManager interface.
@@ -100,6 +101,12 @@ class InMemoryRepositoryManager implements RepositoryManager {
     }
 
     @Override
+    public void deleteWorkshop(Integer id) {
+        // the counter is not touched, so the id is never handed out again
+        workshops.remove(id);
+    }
+
+    @Override
     public int nextTeamId() {
         return nextTeamId++;
     }
@@ -117,5 +124,11 @@ class InMemoryRepositoryManager implements RepositoryManager {
     @Override
     public List<TeamImpl> findAllTeams() {
         return new ArrayList<>(teams.values());
+    }
+
+    @Override
+    public void deleteTeam(Integer id) {
+        // the counter is not touched, so the id is never handed out again
+        teams.remove(id);
     }
 }

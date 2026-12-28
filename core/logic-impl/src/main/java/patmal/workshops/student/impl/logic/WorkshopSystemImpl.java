@@ -21,6 +21,11 @@ import java.util.List;
  * It is a Spring bean, and so are the managers: the container creates them
  * and passes them in through the constructor. Nothing here is created with
  * new.
+ *
+ * Every operation is synchronized. The system is one object that several
+ * threads may call at the same time, and all of them reach the data through
+ * this class, so the operations run one at a time and none of them sees the
+ * data in the middle of a change made by another.
  */
 @Component
 public class WorkshopSystemImpl implements WorkshopSystem {
@@ -51,125 +56,122 @@ public class WorkshopSystemImpl implements WorkshopSystem {
     }
 
     @Override
-    public Instructor createInstructor(String id, String name, String email) {
+    public synchronized Instructor createInstructor(String id, String name, String email) {
         return instructorManager.create(id, name, email);
     }
 
     @Override
-    public Student createStudent(String id, String name, String email) {
+    public synchronized Student createStudent(String id, String name, String email) {
         return studentManager.create(id, name, email);
     }
 
     @Override
-    public Workshop createWorkshop(String name, String description) {
+    public synchronized Workshop createWorkshop(String name, String description) {
         return workshopManager.create(name, description);
     }
 
     @Override
-    public void associateWorkshopWithInstructor(Instructor instructor, Workshop workshop) {
+    public synchronized void associateWorkshopWithInstructor(Instructor instructor, Workshop workshop) {
         workshopManager.associateWithInstructor(instructor, workshop);
     }
 
     @Override
-    public Team createTeam(String name, Workshop workshop, List<String> members) {
+    public synchronized Team createTeam(String name, Workshop workshop, List<String> members) {
         return teamManager.create(name, workshop, members);
     }
 
     @Override
-    public List<Instructor> getInstructors() {
+    public synchronized List<Instructor> getInstructors() {
         return instructorManager.getAll();
     }
 
     @Override
-    public Instructor getInstructor(String id) {
+    public synchronized Instructor getInstructor(String id) {
         return instructorManager.byId(id);
     }
 
     @Override
-    public List<Student> getStudents() {
+    public synchronized List<Student> getStudents() {
         return studentManager.getAll();
     }
 
     @Override
-    public Student getStudent(String id) {
+    public synchronized Student getStudent(String id) {
         return studentManager.byId(id);
     }
 
     @Override
-    public List<Workshop> getWorkshops() {
+    public synchronized List<Workshop> getWorkshops() {
         return workshopManager.getAll();
     }
 
     @Override
-    public Workshop getWorkshop(Integer id) {
+    public synchronized Workshop getWorkshop(Integer id) {
         return workshopManager.byId(id);
     }
 
     @Override
-    public List<Team> getTeams() {
+    public synchronized List<Team> getTeams() {
         return teamManager.getAll();
     }
 
     @Override
-    public Team getTeam(Integer id) {
+    public synchronized Team getTeam(Integer id) {
         return teamManager.byId(id);
     }
 
     @Override
-    public List<Student> getFreeStudents() {
+    public synchronized List<Student> getFreeStudents() {
         return studentManager.getFree();
     }
 
     @Override
-    public List<Student> getStudentsOfInstructor(String instructorId) {
+    public synchronized List<Student> getStudentsOfInstructor(String instructorId) {
         return teamManager.getStudentsOfInstructor(instructorId);
     }
 
     @Override
-    public List<Student> getStudentsOfWorkshop(Integer workshopId) {
+    public synchronized List<Student> getStudentsOfWorkshop(Integer workshopId) {
         return teamManager.getStudentsOfWorkshop(workshopId);
     }
 
     @Override
-    public Student updateStudentPreferences(String studentId, List<Integer> workshopIds) {
+    public synchronized Student updateStudentPreferences(String studentId, List<Integer> workshopIds) {
         return studentManager.updatePreferences(studentId, workshopIds);
     }
 
     @Override
-    public List<Student> getStudentsInterestedInWorkshop(Integer workshopId) {
+    public synchronized List<Student> getStudentsInterestedInWorkshop(Integer workshopId) {
         return studentManager.getInterestedIn(workshopId);
     }
 
-    // The delete operations of API 3.0. They are declared so that the project
-    // compiles against the new interfaces, and are not implemented yet.
-
     @Override
-    public void deleteWorkshop(Integer id) {
-        throw new UnsupportedOperationException("deleteWorkshop is not implemented yet");
+    public synchronized void deleteWorkshop(Integer id) {
+        workshopManager.delete(id);
     }
 
     @Override
-    public void deleteTeam(Integer id) {
-        throw new UnsupportedOperationException("deleteTeam is not implemented yet");
+    public synchronized void deleteTeam(Integer id) {
+        teamManager.delete(id);
     }
 
     @Override
-    public void exportInstructorsDataToJson(File targetFileName) {
+    public synchronized void exportInstructorsDataToJson(File targetFileName) {
         jsonExporter.exportInstructors(targetFileName);
     }
 
     @Override
-    public void exportStudentsDataToJson(File targetFileName) {
+    public synchronized void exportStudentsDataToJson(File targetFileName) {
         jsonExporter.exportStudents(targetFileName);
     }
 
     @Override
-    public void exportTeamsDataToJson(File targetFileName) {
+    public synchronized void exportTeamsDataToJson(File targetFileName) {
         jsonExporter.exportTeams(targetFileName);
     }
 
     @Override
-    public List<Student> importStudentDataFromFile(File source) {
+    public synchronized List<Student> importStudentDataFromFile(File source) {
         return csvImporter.importStudents(source);
     }
 }

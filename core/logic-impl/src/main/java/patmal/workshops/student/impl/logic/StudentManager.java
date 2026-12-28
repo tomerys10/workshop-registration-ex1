@@ -116,4 +116,19 @@ class StudentManager {
         }
         return interested;
     }
+
+    /**
+     * Takes the workshop out of the preferences of every student, and
+     * returns how many students had it. It is the part of deleting a
+     * workshop that belongs to the students.
+     */
+    int forgetWorkshop(Integer workshopId) {
+        int changed = 0;
+        for (StudentImpl student : repository.findAllStudents()) {
+            if (student.removePreferredWorkshop(workshopId)) {
+                changed++;
+            }
+        }
+        return changed;
+    }
 }

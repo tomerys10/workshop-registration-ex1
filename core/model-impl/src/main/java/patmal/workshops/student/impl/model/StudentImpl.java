@@ -70,6 +70,14 @@ public class StudentImpl extends PersonBase implements Student {
         return preferredWorkshopIds.contains(workshopId);
     }
 
+    /**
+     * Takes one workshop out of the preferences, and tells whether it was
+     * among them.
+     */
+    public boolean removePreferredWorkshop(Integer workshopId) {
+        return preferredWorkshopIds.remove(workshopId);
+    }
+
     public Team getTeam() {
         return team;
     }
