@@ -5,6 +5,9 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Student;
+import patmal.workshops.student.impl.exception.InvalidInputException;
+import patmal.workshops.student.impl.exception.ResourceConflictException;
+import patmal.workshops.student.impl.exception.ResourceNotFoundException;
 import patmal.workshops.student.impl.model.StudentImpl;
 
 import java.util.ArrayList;
@@ -34,7 +37,7 @@ class StudentManager {
         Emails.requireValid(email);
         if (repository.findStudent(id) != null) {
             log.warn("Rejected student '{}': id already exists", id);
-            throw new IllegalArgumentException("A student with id '" + id + "' already exists");
+            throw new ResourceConflictException("A student with id '" + id + "' already exists");
         }
         StudentImpl student = new StudentImpl(id, name, email);
         repository.saveStudent(student);
@@ -64,26 +67,39 @@ class StudentManager {
      * Replaces the preferences of a student. Everything is checked before
      * anything changes: when the request is rejected the student keeps the
      * preferences he or she had.
+     *
+     * The list itself is checked first, and only then the ids it names, so a
+     * request that is wrong in itself is reported as such even when it also
+     * names something that does not exist.
      */
     Student updatePreferences(String studentId, List<Integer> workshopIds) {
-        StudentImpl student = repository.findStudent(studentId);
-        if (student == null) {
-            throw rejectedPreferences(studentId, "Student '" + studentId + "' does not exist");
-        }
+        // the request itself is wrong
         if (workshopIds == null) {
-            throw rejectedPreferences(studentId, "The list of preferred workshops is missing");
+            throw rejectedPreferences(studentId,
+                    new InvalidInputException("The list of preferred workshops is missing"));
         }
-
         Set<Integer> preferred = new LinkedHashSet<>();
         for (Integer workshopId : workshopIds) {
             if (workshopId == null) {
-                throw rejectedPreferences(studentId, "A preferred workshop has no id");
+                throw rejectedPreferences(studentId,
+                        new InvalidInputException("A preferred workshop has no id"));
             }
             if (!preferred.add(workshopId)) {
-                throw rejectedPreferences(studentId, "Workshop " + workshopId + " is listed more than once");
+                throw rejectedPreferences(studentId,
+                        new InvalidInputException("Workshop " + workshopId + " is listed more than once"));
             }
+        }
+
+        // an id that names something that does not exist
+        StudentImpl student = repository.findStudent(studentId);
+        if (student == null) {
+            throw rejectedPreferences(studentId,
+                    new ResourceNotFoundException("Student '" + studentId + "' does not exist"));
+        }
+        for (Integer workshopId : preferred) {
             if (repository.findWorkshop(workshopId) == null) {
-                throw rejectedPreferences(studentId, "Workshop " + workshopId + " does not exist");
+                throw rejectedPreferences(studentId,
+                        new ResourceNotFoundException("Workshop " + workshopId + " does not exist"));
             }
         }
 
@@ -94,12 +110,12 @@ class StudentManager {
     }
 
     /**
-     * Logs the rejection and builds the exception for it. Nothing changed in
-     * the system when this is called.
+     * Logs the rejection and hands the exception back, so that it can be
+     * thrown. Nothing changed in the system when this is called.
      */
-    private IllegalArgumentException rejectedPreferences(String studentId, String reason) {
-        log.warn("Rejected preferences of student '{}': {}", studentId, reason);
-        return new IllegalArgumentException(reason);
+    private <E extends IllegalArgumentException> E rejectedPreferences(String studentId, E failure) {
+        log.warn("Rejected preferences of student '{}': {}", studentId, failure.getMessage());
+        return failure;
     }
 
     /**

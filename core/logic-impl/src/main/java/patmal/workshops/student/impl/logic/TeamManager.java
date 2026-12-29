@@ -10,6 +10,10 @@ import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.exception.BusinessRuleException;
+import patmal.workshops.student.impl.exception.InvalidInputException;
+import patmal.workshops.student.impl.exception.ResourceConflictException;
+import patmal.workshops.student.impl.exception.ResourceNotFoundException;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.model.TeamImpl;
@@ -77,49 +81,75 @@ class TeamManager {
         }
     }
 
+    /**
+     * Creates a team. Everything is checked before anything changes, and the
+     * checks come in the order of the kinds of failure: first what is wrong
+     * in the request itself, then ids that name nothing, then conflicts with
+     * the data, and the rules of the system last. So a request with several
+     * faults is always reported in the same way.
+     */
     Team create(String name, Workshop workshop, List<String> members) {
-        int size = members == null ? 0 : members.size();
-        if (size < minTeamSize) {
-            throw rejected(name, "A team needs at least " + minTeamSize
-                    + " students, but " + size + " were given");
+        // the request itself is wrong
+        if (members == null) {
+            throw rejected(name, new InvalidInputException("The list of students is missing"));
         }
-        if (size > maxTeamSize) {
-            throw rejected(name, "A team has at most " + maxTeamSize
-                    + " students, but " + size + " were given");
-        }
-        // a workshop object that was deleted in the meantime is not a workshop of the system
-        if (workshop != null && repository.findWorkshop(workshop.getId()) != workshop) {
-            throw rejected(name, "Workshop " + workshop.getId() + " does not exist");
-        }
-        // a fixed rule, not a setting: a team registers only to a workshop with an instructor
-        if (workshop == null || workshop.getInstructor() == null) {
-            throw rejected(name, "The workshop has no instructor yet");
-        }
-
         Set<String> seen = new HashSet<>();
-        List<StudentImpl> resolved = new ArrayList<>();
         for (String memberId : members) {
             if (!seen.add(memberId)) {
-                throw rejected(name, "Student '" + memberId + "' is listed more than once");
+                throw rejected(name, new InvalidInputException(
+                        "Student '" + memberId + "' is listed more than once"));
             }
+        }
+
+        // an id that names something that does not exist
+        if (workshop == null) {
+            throw rejected(name, new ResourceNotFoundException("The workshop does not exist"));
+        }
+        // a workshop object that was deleted in the meantime is not a workshop of the system
+        if (repository.findWorkshop(workshop.getId()) != workshop) {
+            throw rejected(name, new ResourceNotFoundException(
+                    "Workshop " + workshop.getId() + " does not exist"));
+        }
+        List<StudentImpl> resolved = new ArrayList<>();
+        for (String memberId : members) {
             StudentImpl student = repository.findStudent(memberId);
             if (student == null) {
-                throw rejected(name, "Student '" + memberId + "' does not exist");
-            }
-            if (student.getTeam() != null) {
-                throw rejected(name, "Student '" + memberId + "' is already in team '"
-                        + student.getTeam().getName() + "'");
+                throw rejected(name, new ResourceNotFoundException(
+                        "Student '" + memberId + "' does not exist"));
             }
             resolved.add(student);
         }
 
-        // the limit is on the students of the instructor, over all of their workshops
+        // a conflict with data that exists
+        for (StudentImpl student : resolved) {
+            if (student.getTeam() != null) {
+                throw rejected(name, new ResourceConflictException("Student '" + student.getId()
+                        + "' is already in team '" + student.getTeam().getName() + "'"));
+            }
+        }
+
+        // the rules of the system
+        int size = resolved.size();
+        if (size < minTeamSize) {
+            throw rejected(name, new BusinessRuleException("A team needs at least " + minTeamSize
+                    + " students, but " + size + " were given"));
+        }
+        if (size > maxTeamSize) {
+            throw rejected(name, new BusinessRuleException("A team has at most " + maxTeamSize
+                    + " students, but " + size + " were given"));
+        }
+        // a fixed rule, not a setting: a team registers only to a workshop with an instructor
         Instructor instructor = workshop.getInstructor();
+        if (instructor == null) {
+            throw rejected(name, new BusinessRuleException(
+                    "Workshop " + workshop.getId() + " has no instructor yet"));
+        }
+        // the limit is on the students of the instructor, over all of their workshops
         int current = countStudentsOf(instructor);
-        if (current + resolved.size() > maxStudentsPerInstructor) {
-            throw rejected(name, "Instructor '" + instructor.getId() + "' already has " + current
-                    + " students and " + resolved.size() + " more would pass the limit of "
-                    + maxStudentsPerInstructor);
+        if (current + size > maxStudentsPerInstructor) {
+            throw rejected(name, new BusinessRuleException("Instructor '" + instructor.getId()
+                    + "' already has " + current + " students and " + size
+                    + " more would pass the limit of " + maxStudentsPerInstructor));
         }
 
         // every check passed: only now an id is taken and the state changes
@@ -129,17 +159,18 @@ class TeamManager {
             student.setTeam(team);
         }
         repository.saveTeam(team);
-        log.info("Created team {} ('{}') with {} students", team.getId(), name, resolved.size());
+        log.info("Created team {} ('{}') with {} students", team.getId(), name, size);
         return team;
     }
 
     /**
-     * Logs the rejection and builds the exception for it. Nothing changed in
-     * the system and no id was taken when this is called.
+     * Logs the rejection and hands the exception back, so that it can be
+     * thrown. Nothing changed in the system and no id was taken when this is
+     * called.
      */
-    private IllegalArgumentException rejected(String teamName, String reason) {
-        log.warn("Rejected team '{}': {}", teamName, reason);
-        return new IllegalArgumentException(reason);
+    private <E extends IllegalArgumentException> E rejected(String teamName, E failure) {
+        log.warn("Rejected team '{}': {}", teamName, failure.getMessage());
+        return failure;
     }
 
     private int countStudentsOf(Instructor instructor) {
@@ -162,7 +193,7 @@ class TeamManager {
         TeamImpl team = repository.findTeam(id);
         if (team == null) {
             log.warn("Rejected deletion of team {}: it does not exist", id);
-            throw new IllegalArgumentException("Team " + id + " does not exist");
+            throw new ResourceNotFoundException("Team " + id + " does not exist");
         }
         int freed = remove(team);
         log.info("Deleted team {} ('{}'): {} students are free again", id, team.getName(), freed);

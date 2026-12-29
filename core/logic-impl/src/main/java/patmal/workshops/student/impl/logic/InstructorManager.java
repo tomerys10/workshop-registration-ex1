@@ -5,6 +5,7 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
+import patmal.workshops.student.impl.exception.ResourceConflictException;
 import patmal.workshops.student.impl.model.InstructorImpl;
 
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ class InstructorManager {
         Emails.requireValid(email);
         if (repository.findInstructor(id) != null) {
             log.warn("Rejected instructor '{}': id already exists", id);
-            throw new IllegalArgumentException("An instructor with id '" + id + "' already exists");
+            throw new ResourceConflictException("An instructor with id '" + id + "' already exists");
         }
         InstructorImpl instructor = new InstructorImpl(id, name, email);
         repository.saveInstructor(instructor);

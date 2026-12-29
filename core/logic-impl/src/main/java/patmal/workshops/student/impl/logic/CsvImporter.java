@@ -8,6 +8,7 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Student;
+import patmal.workshops.student.impl.exception.InvalidInputException;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -53,14 +54,14 @@ class CsvImporter {
              CSVParser parser = format.parse(reader)) {
             if (!HEADER.equals(parser.getHeaderNames())) {
                 log.warn("Rejected CSV import from '{}': wrong header {}", source, parser.getHeaderNames());
-                throw new IllegalArgumentException(
+                throw new InvalidInputException(
                         "Wrong CSV header: expected id,name,email but found " + parser.getHeaderNames());
             }
             for (CSVRecord record : parser) {
                 if (record.size() != HEADER.size()) {
                     log.warn("Rejected CSV import from '{}': wrong number of values at line {}",
                             source, record.getRecordNumber() + 1);
-                    throw new IllegalArgumentException(
+                    throw new InvalidInputException(
                             "Wrong number of values at line " + (record.getRecordNumber() + 1));
                 }
                 registered.add(studentManager.create(

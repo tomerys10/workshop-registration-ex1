@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.exception.ResourceNotFoundException;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.WorkshopImpl;
 
@@ -54,13 +55,21 @@ class WorkshopManager {
     }
 
     void associateWithInstructor(Instructor instructor, Workshop workshop) {
+        if (instructor == null) {
+            log.warn("Rejected association: the instructor does not exist");
+            throw new ResourceNotFoundException("The instructor does not exist");
+        }
+        if (workshop == null) {
+            log.warn("Rejected association: the workshop does not exist");
+            throw new ResourceNotFoundException("The workshop does not exist");
+        }
         InstructorImpl instructorImpl = (InstructorImpl) instructor;
         WorkshopImpl workshopImpl = (WorkshopImpl) workshop;
 
         // a workshop object that was deleted in the meantime is not a workshop of the system
-        if (workshopImpl != null && repository.findWorkshop(workshopImpl.getId()) != workshopImpl) {
+        if (repository.findWorkshop(workshopImpl.getId()) != workshopImpl) {
             log.warn("Rejected association of workshop {}: it does not exist", workshopImpl.getId());
-            throw new IllegalArgumentException("Workshop " + workshopImpl.getId() + " does not exist");
+            throw new ResourceNotFoundException("Workshop " + workshopImpl.getId() + " does not exist");
         }
 
         Instructor previous = workshopImpl.getInstructor();
@@ -82,7 +91,7 @@ class WorkshopManager {
         WorkshopImpl workshop = repository.findWorkshop(id);
         if (workshop == null) {
             log.warn("Rejected deletion of workshop {}: it does not exist", id);
-            throw new IllegalArgumentException("Workshop " + id + " does not exist");
+            throw new ResourceNotFoundException("Workshop " + id + " does not exist");
         }
 
         // the only check passed: from here on nothing can fail
