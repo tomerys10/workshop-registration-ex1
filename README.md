@@ -10,9 +10,11 @@ entirely in memory and is used through a single Java entry point,
 The project grows over a series of exercises. It started as a plain Java
 implementation of a given API, became a multi-module Maven build with
 external libraries, JSON export, CSV import and a runnable command line
-application, and is now put together by the Spring container. Each stage is
-marked by a git tag: `EX1-Vanilla` for the first, `EX2-Maven-Evolution` for
-the second and `EX3-Spring-Evolution` for the current one.
+application, and was then put together by the Spring container. It is now
+being turned into a Spring Boot server that is used over HTTP. Each finished
+stage is marked by a git tag: `EX1-Vanilla` for the first,
+`EX2-Maven-Evolution` for the second and `EX3-Spring-Evolution` for the
+third.
 
 ---
 
@@ -433,6 +435,62 @@ build, as it should.
 
 ---
 
+## Part 4 – Becoming a Spring Boot server
+
+The fourth exercise turns the program that starts and ends into a server
+that keeps running and is used over HTTP. This part is being built step by
+step. So far the project is built with Spring Boot and starts as a server;
+the REST API itself is added in the next steps.
+
+### Spring Boot in the build
+
+The Spring Boot BOM, `spring-boot-dependencies`, is imported into the root
+`dependencyManagement` with its version in the property `spring-boot.version`
+(3.5.16). It takes the place of the Spring Framework BOM, and it manages the
+versions of Spring and of the libraries around it. The versions of Spring,
+Jackson, Log4j, JUnit and `jakarta.annotation-api` therefore left the root
+pom, together with their declarations. Only the two libraries that the BOM
+does not manage, `commons-validator` and `commons-csv`, still have a version
+there.
+
+The `app` module is the server, and it got three starters:
+`spring-boot-starter-web` for REST, `spring-boot-starter-validation` for Bean
+Validation and `spring-boot-starter-actuator` for the operational entry
+points. The compiler keeps the names of the method parameters
+(`maven.compiler.parameters`), which Spring MVC needs in order to match
+`@PathVariable` and `@RequestParam` to their parameters.
+
+### Logging
+
+Spring Boot brings Logback by default. The code of the project logs with
+Log4j 2, so Log4j 2 stays: every starter excludes
+`spring-boot-starter-logging`, and `spring-boot-starter-log4j2` is added in
+its place. The configuration is still `log4j2.xml` in the resources of `app`.
+`mvn dependency:tree` shows one logging implementation only, `log4j-core`,
+with the bridges that send SLF4J and `java.util.logging` to it. The
+`commons-logging` jar that came with `commons-validator` is excluded, because
+Spring has its own.
+
+### The application and the executable jar
+
+`WorkshopServerApplication` is the main class. It is marked
+`@SpringBootApplication` and starts the server with `SpringApplication.run`.
+Its scan starts at `patmal.workshops.student.impl`, the base package of the
+project, so the facade, the managers and the repository of `logic-impl` are
+found. The command line demo of the earlier parts, `Main`, is gone.
+
+The `spring-boot-maven-plugin` repackages the jar of `app` into the
+executable `workshop-server.jar`, which holds the application, its libraries
+and the embedded web server. It replaces the uber jar of the Shade plugin.
+
+The tester of Part 3 reached the system through the classes of the uber jar,
+so it is no longer run by the build. The tester of this part talks to a
+running server instead. In its place, a test of `app` starts the whole server
+on a free port, and checks that the container holds exactly one
+`WorkshopSystem` and that the web server answers.
+
+---
+
 ## Building and running
 
 ### Installing the given API jars
@@ -444,7 +502,6 @@ first build. Run these commands from the folder that holds the jars:
 ```
 mvn install:install-file -Dfile=model-3.0.jar -DgroupId=patmal.workshops -DartifactId=model -Dversion=3.0 -Dpackaging=jar
 mvn install:install-file -Dfile=logic-3.0.jar -DgroupId=patmal.workshops -DartifactId=logic -Dversion=3.0 -Dpackaging=jar
-mvn install:install-file -Dfile=workshop-tester-3.0.jar -DgroupId=patmal.workshops -DartifactId=workshop-tester -Dversion=3.0 -Dpackaging=jar
 ```
 
 In PowerShell, wrap each `-D...` argument in quotes, for example
@@ -458,25 +515,25 @@ From the root of the repository:
 mvn clean install
 ```
 
-This compiles every module, runs the unit tests, packages
-`app/target/workshop-cli.jar` and runs the tester. A successful build ends
-with `RESULT: ALL OK` followed by `BUILD SUCCESS`.
+This compiles every module, runs the unit tests and packages
+`app/target/workshop-server.jar`. A successful build ends with
+`BUILD SUCCESS`.
 
-### Running the application
-
-```
-java -jar app/target/workshop-cli.jar
-```
-
-By default the demo students come from the `students.csv` bundled in the jar;
-the path of another CSV file can be passed as an argument.
-
-### Running the tester by hand
-
-From a folder that holds both jars (on Linux and macOS use `:` instead of `;`):
+### Running the server
 
 ```
-java -cp "workshop-tester-3.0.jar;workshop-cli.jar" patmal.workshops.main.Main
+java -jar app/target/workshop-server.jar
+```
+
+The server listens on port 8080 and runs until it is stopped (Ctrl+C).
+
+### Running the tester
+
+The tester, version 4.0, checks a running server over HTTP. Start the server,
+and then, from the folder that holds the tester jar:
+
+```
+java -jar workshop-tester-4.0.jar http://localhost:8080
 ```
 
 ---
@@ -486,6 +543,6 @@ java -cp "workshop-tester-3.0.jar;workshop-cli.jar" patmal.workshops.main.Main
 | Module | Content |
 |---|---|
 | `core/model-impl` | `PersonBase`, `InstructorImpl`, `StudentImpl`, `WorkshopImpl`, `TeamImpl` |
-| `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, `application.properties` |
-| `app` | `Main`, `log4j2.xml`, `students.csv`, and the `workshop-cli.jar` build |
+| `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, the exception types, `application.properties` |
+| `app` | `WorkshopServerApplication`, `log4j2.xml`, and the `workshop-server.jar` build |
 | `docs` | Images used by this README |
