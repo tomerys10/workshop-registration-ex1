@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.Environment;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Workshop;
 
@@ -33,6 +34,9 @@ class WorkshopServerApplicationTest {
     @Autowired
     private WorkshopSystem system;
 
+    @Autowired
+    private Environment environment;
+
     @LocalServerPort
     private int port;
 
@@ -43,6 +47,16 @@ class WorkshopServerApplicationTest {
         Workshop workshop = system.createWorkshop("Java", "basics");
 
         assertSame(workshop, system.getWorkshop(workshop.getId()));
+    }
+
+    @Test
+    void theSettingsOfTheRulesComeFromApplicationProperties() {
+        // the environment knows nothing of the defaults in the code, so these come from the file
+        assertEquals("1", environment.getProperty("team.min-students"));
+        assertEquals("3", environment.getProperty("team.max-students"));
+        assertEquals("5", environment.getProperty("instructor.max-students"));
+        assertEquals("workshop-server", environment.getProperty("spring.application.name"));
+        assertEquals(0, environment.getActiveProfiles().length);
     }
 
     @Test

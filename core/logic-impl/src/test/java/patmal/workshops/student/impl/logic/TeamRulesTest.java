@@ -20,9 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The rules that createTeam checks with the settings of application.properties:
- * the size of a team, the students of one instructor, and a workshop that
- * needs an instructor. A rejected team changes nothing and uses no id.
+ * The rules that createTeam checks with the settings of the system: the size
+ * of a team, the students of one instructor, and a workshop that needs an
+ * instructor. This module has no settings file, so the tests also show that
+ * the logic works with the defaults alone. A rejected team changes nothing
+ * and uses no id.
  */
 class TeamRulesTest {
 
@@ -152,7 +154,7 @@ class TeamRulesTest {
 
     /**
      * A container that is not started yet, in which the given settings take
-     * precedence over application.properties.
+     * precedence over the defaults.
      */
     private static AnnotationConfigApplicationContext contextWith(Map<String, Object> settings) {
         AnnotationConfigApplicationContext other = new AnnotationConfigApplicationContext();

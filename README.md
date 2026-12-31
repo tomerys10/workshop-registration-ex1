@@ -439,8 +439,9 @@ build, as it should.
 
 The fourth exercise turns the program that starts and ends into a server
 that keeps running and is used over HTTP. This part is being built step by
-step. So far the project is built with Spring Boot and starts as a server;
-the REST API itself is added in the next steps.
+step. So far the project is built with Spring Boot, starts as a server and
+is configured with properties and a profile; the REST API itself is added in
+the next steps.
 
 ### Spring Boot in the build
 
@@ -489,6 +490,66 @@ running server instead. In its place, a test of `app` starts the whole server
 on a free port, and checks that the container holds exactly one
 `WorkshopSystem` and that the web server answers.
 
+### Configuration and profiles
+
+The server has one `application.properties`, in the resources of `app`, and
+Spring Boot loads it by itself. The three settings of the rules moved into
+it from `logic-impl`, which no longer has a properties file: Spring Boot
+loads only one file of that name, so a second one in another jar would have
+been ignored.
+
+```properties
+spring.application.name=workshop-server
+server.port=8080
+
+team.min-students=1
+team.max-students=3
+instructor.max-students=5
+```
+
+The defaults stay in the code. `TeamManager` still asks for
+`@Value("${team.max-students:3}")`, so the logic works without the file: its
+own unit tests run with no properties file at all. `WorkshopConfig` reads
+the file only when there is one on the classpath, for a container that is
+started without Spring Boot, as the bridge does.
+
+**The `dev` profile.** `application-dev.properties` is added on top of
+`application.properties` when the profile is switched on. It holds only what
+is different while developing, which is a more detailed log: the packages of
+the project and Spring MVC log at `debug` level.
+
+```
+java -jar app/target/workshop-server.jar --spring.profiles.active=dev
+```
+
+Without the profile the server writes 22 lines while it starts and answers
+one request, none of them at `debug` level. With it the same run writes 41
+lines, and every HTTP request can be followed in the log:
+
+```text
+INFO  WorkshopServerApplication - The following 1 profile is active: "dev"
+DEBUG RequestMappingHandlerMapping - 2 mappings in 'requestMappingHandlerMapping'
+...
+DEBUG DispatcherServlet - GET "/actuator/health", parameters={}
+DEBUG DispatcherServlet - Completed 200 OK
+```
+
+**A value on the command line beats the file.**
+
+```
+java -jar app/target/workshop-server.jar --team.max-students=2
+```
+
+```text
+INFO  TeamManager - Settings read: team.min-students=1, team.max-students=2, instructor.max-students=5
+```
+
+Spring Boot puts the arguments of the command line in front of the
+properties files in its environment, so `team.max-students` is found there
+first. The two settings that were not given keep the values of the file. A
+test of `app` starts the server this way, and checks that a team of three
+students is rejected and a team of two is accepted.
+
 ---
 
 ## Building and running
@@ -525,7 +586,16 @@ This compiles every module, runs the unit tests and packages
 java -jar app/target/workshop-server.jar
 ```
 
-The server listens on port 8080 and runs until it is stopped (Ctrl+C).
+The server listens on port 8080 and runs until it is stopped (Ctrl+C). Two
+options of the command line, which can be combined:
+
+```
+java -jar app/target/workshop-server.jar --spring.profiles.active=dev
+java -jar app/target/workshop-server.jar --team.max-students=2
+```
+
+The first switches on the `dev` profile, and the second changes a setting
+for this run only.
 
 ### Running the tester
 
@@ -543,6 +613,6 @@ java -jar workshop-tester-4.0.jar http://localhost:8080
 | Module | Content |
 |---|---|
 | `core/model-impl` | `PersonBase`, `InstructorImpl`, `StudentImpl`, `WorkshopImpl`, `TeamImpl` |
-| `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, the exception types, `application.properties` |
-| `app` | `WorkshopServerApplication`, `log4j2.xml`, and the `workshop-server.jar` build |
+| `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, the exception types |
+| `app` | `WorkshopServerApplication`, `application.properties`, `application-dev.properties`, `log4j2.xml`, and the `workshop-server.jar` build |
 | `docs` | Images used by this README |

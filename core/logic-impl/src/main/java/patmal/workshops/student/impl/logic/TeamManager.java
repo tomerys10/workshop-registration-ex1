@@ -30,8 +30,10 @@ import java.util.Set;
  * their ids come from the repository.
  *
  * The limits on the size of a team and on the students of one instructor are
- * settings of the system. They arrive from application.properties through
- * @Value, and the numbers themselves are not written in the code.
+ * settings of the system. They arrive through @Value from the configuration
+ * of the application (the application.properties of the server, or a value on
+ * the command line), and the @Value expressions hold the defaults that are
+ * used when a setting is not given.
  */
 @Component
 class TeamManager {
