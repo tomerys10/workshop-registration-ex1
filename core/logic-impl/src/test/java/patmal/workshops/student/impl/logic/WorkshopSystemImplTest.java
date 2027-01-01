@@ -83,17 +83,19 @@ class WorkshopSystemImplTest {
     }
 
     @Test
-    void reassociatingAWorkshopRemovesItFromThePreviousInstructor() {
+    void theInstructorOfAWorkshopCannotBeReplaced() {
         Instructor first = system.createInstructor("i1", "Dana", "dana@univ.edu");
         Instructor second = system.createInstructor("i2", "Noa", "noa@univ.edu");
         Workshop workshop = system.createWorkshop("Java", "basics");
-
         system.associateWorkshopWithInstructor(first, workshop);
-        system.associateWorkshopWithInstructor(second, workshop);
 
-        assertTrue(first.getWorkshops().isEmpty());
-        assertEquals(1, second.getWorkshops().size());
-        assertEquals(second, workshop.getInstructor());
+        assertThrows(IllegalArgumentException.class,
+                () -> system.associateWorkshopWithInstructor(second, workshop));
+
+        // nothing changed: the workshop still belongs to the first instructor
+        assertEquals(first, workshop.getInstructor());
+        assertEquals(1, first.getWorkshops().size());
+        assertTrue(second.getWorkshops().isEmpty());
     }
 
     @Test

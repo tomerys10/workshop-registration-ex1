@@ -64,8 +64,9 @@ has fully succeeded, so a failed call never consumes an id.
 
 Relations are kept consistent from both sides. Associating a workshop with an
 instructor updates the workshop and the instructor's list of workshops
-together, and if the workshop already had another instructor, it is first
-removed from that instructor's list. Workshops compare by their id
+together. A workshop has one instructor, and from Part 4 that instructor
+cannot be replaced: a request that tries to is rejected and changes nothing.
+Workshops compare by their id
 (`equals` and `hashCode` are based on it), so associating the same workshop
 twice does not duplicate it, and looking up the students of a workshop finds
 every team whose workshop has that id.
@@ -258,7 +259,8 @@ out of it.
 The build checks itself on every run. Unit tests cover the model and the
 logic: workshop equality by id, team mates that never include the student
 himself, defensive copies, rejected operations that leave the system
-untouched, atomic team creation and moving a workshop between instructors.
+untouched, atomic team creation and the instructor of a workshop, who cannot
+be replaced.
 After the jar is packaged, the course tester runs against it in the `verify`
 phase with the exec plugin, and a failing scenario fails the whole build. At
 this stage the result was 15 of 15 scenarios and 201 of 201 checks.
@@ -440,8 +442,8 @@ build, as it should.
 The fourth exercise turns the program that starts and ends into a server
 that keeps running and is used over HTTP. This part is being built step by
 step. So far the project is built with Spring Boot, starts as a server, is
-configured with properties and a profile, and answers every error in one
-form; the REST API itself is added in the next steps.
+configured with properties and a profile, answers every error in one form,
+and already serves the instructors and the workshops.
 
 ### Spring Boot in the build
 
@@ -587,9 +589,39 @@ Every list of the API is answered in the same envelope, `PageResponse`:
 server does not page: a list is answered with all of its elements as one
 page.
 
-The real controllers are not written yet. Until they are, the error handling
-and the envelope are checked through a controller that exists only in the
-tests.
+The error handling and the envelope are checked through a controller that
+exists only in the tests, next to the tests of the real entry points.
+
+### Instructors and workshops over HTTP
+
+`InstructorController` and `WorkshopController` are the first entry points.
+A controller reads the request, calls the system and builds the answer. It
+knows nothing of the rules. The request bodies are records with Bean
+Validation annotations, taken from the OpenAPI file: an id of 1 to 50
+letters, digits, `-` or `_`; a name that is not blank and at most 100
+characters; an e-mail that is a valid address; a description of at most 500
+characters. `@Valid` on the controller parameter runs these checks, and a
+body that fails them never reaches the system.
+
+The answers are other records, and `Responses` fills them from the objects
+of the system. An answer names the related objects by their ids: an
+instructor lists `workshopIds`, and a workshop has an `instructorId`, which
+is `null` while it has none. A student answer is needed already, for the
+students of an instructor and of a workshop; it names the team, the
+instructor and the team mates, and it is `null` in those fields for a free
+student.
+
+A successful creation answers 201, and its `Location` header is the address
+of the new object. Deleting a workshop answers 204 with no body. The system
+answers `null` or an empty list for an id it does not know, so the
+controller looks the object up first and raises a not-found failure, which
+becomes a 404. The same holds for the students of an unknown instructor or
+workshop.
+
+One rule changed with the API. Until now a workshop could be moved from one
+instructor to another. The contract says that the instructor of a workshop
+cannot be replaced, so `WorkshopManager` now rejects that with a conflict,
+and the answer is a 409.
 
 ---
 
@@ -655,5 +687,5 @@ java -jar workshop-tester-4.0.jar http://localhost:8080
 |---|---|
 | `core/model-impl` | `PersonBase`, `InstructorImpl`, `StudentImpl`, `WorkshopImpl`, `TeamImpl` |
 | `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, the exception types |
-| `app` | `WorkshopServerApplication`, `ApiExceptionHandler`, `PageResponse`, `application.properties`, `application-dev.properties`, `log4j2.xml`, and the `workshop-server.jar` build |
+| `app` | `WorkshopServerApplication`, the controllers, the request and response records, `Responses`, `ApiExceptionHandler`, `PageResponse`, `application.properties`, `application-dev.properties`, `log4j2.xml`, and the `workshop-server.jar` build |
 | `docs` | Images used by this README |

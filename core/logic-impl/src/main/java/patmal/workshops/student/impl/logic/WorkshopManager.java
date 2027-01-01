@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.exception.ResourceConflictException;
 import patmal.workshops.student.impl.exception.ResourceNotFoundException;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.WorkshopImpl;
@@ -72,10 +73,15 @@ class WorkshopManager {
             throw new ResourceNotFoundException("Workshop " + workshopImpl.getId() + " does not exist");
         }
 
+        // a workshop has one instructor, and the instructor cannot be replaced
         Instructor previous = workshopImpl.getInstructor();
-        if (previous instanceof InstructorImpl && previous != instructorImpl) {
-            ((InstructorImpl) previous).removeWorkshop(workshopImpl);
+        if (previous != null && previous != instructorImpl) {
+            log.warn("Rejected association of workshop {}: it already has instructor '{}'",
+                    workshopImpl.getId(), previous.getId());
+            throw new ResourceConflictException("Workshop " + workshopImpl.getId()
+                    + " already has instructor '" + previous.getId() + "'");
         }
+
         workshopImpl.setInstructor(instructorImpl);
         instructorImpl.addWorkshop(workshopImpl);
         log.info("Associated workshop {} with instructor '{}'", workshopImpl.getId(), instructorImpl.getId());

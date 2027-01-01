@@ -98,6 +98,12 @@ class FailureKindsTest {
                 () -> system.createStudent("s1", "Someone Else", "other@students.edu"));
         assertThrowsExactly(ResourceConflictException.class,
                 () -> system.createTeam("Beta", java, List.of("s2", "s1")));
+
+        // a workshop that already has an instructor
+        Instructor noa = system.createInstructor("i2", "Noa", "noa@univ.edu");
+        assertThrowsExactly(ResourceConflictException.class,
+                () -> system.associateWorkshopWithInstructor(noa, java));
+        assertEquals(dana, java.getInstructor());
     }
 
     @Test
