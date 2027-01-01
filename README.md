@@ -439,9 +439,9 @@ build, as it should.
 
 The fourth exercise turns the program that starts and ends into a server
 that keeps running and is used over HTTP. This part is being built step by
-step. So far the project is built with Spring Boot, starts as a server and
-is configured with properties and a profile; the REST API itself is added in
-the next steps.
+step. So far the project is built with Spring Boot, starts as a server, is
+configured with properties and a profile, and answers every error in one
+form; the REST API itself is added in the next steps.
 
 ### Spring Boot in the build
 
@@ -550,6 +550,47 @@ first. The two settings that were not given keep the values of the file. A
 test of `app` starts the server this way, and checks that a team of three
 students is rejected and a team of two is accepted.
 
+### Errors, in one place
+
+The controllers will not catch exceptions. One class,
+`ApiExceptionHandler`, is marked `@RestControllerAdvice` and turns every
+exception into an answer. The answer is a `ProblemDetail` (RFC 7807), so its
+content type is `application/problem+json` and it always has `title`,
+`status` and `detail`. `instance` is the path of the request.
+
+The exceptions of the logic say which kind of failure they are, and the
+handler gives each kind its status:
+
+| Exception of the logic | Status |
+|---|---|
+| `InvalidInputException` | 400 |
+| `ResourceNotFoundException` | 404 |
+| `ResourceConflictException` | 409 |
+| `BusinessRuleException` | 422 |
+
+The failures that Spring MVC raises by itself are handled too, because the
+class extends `ResponseEntityExceptionHandler`: malformed JSON, a value of
+the wrong type, an unknown path, a wrong method, and a body that fails Bean
+Validation. A validation failure is a 400 whose `errors` array lists every
+field that is wrong, with its message. A failure that nobody expected is a
+500 that tells the caller nothing internal; the details go to the log.
+
+A request body may not hold a field that the API does not know. Jackson is
+told to refuse such a field
+(`spring.jackson.deserialization.fail-on-unknown-properties=true`), and the
+answer is a 400 like any other unreadable request.
+
+### Lists
+
+Every list of the API is answered in the same envelope, `PageResponse`:
+`content`, `page`, `size`, `totalElements` and `totalPages`. In this part the
+server does not page: a list is answered with all of its elements as one
+page.
+
+The real controllers are not written yet. Until they are, the error handling
+and the envelope are checked through a controller that exists only in the
+tests.
+
 ---
 
 ## Building and running
@@ -614,5 +655,5 @@ java -jar workshop-tester-4.0.jar http://localhost:8080
 |---|---|
 | `core/model-impl` | `PersonBase`, `InstructorImpl`, `StudentImpl`, `WorkshopImpl`, `TeamImpl` |
 | `core/logic-impl` | `WorkshopConfig`, `WorkshopSystemFactory`, `WorkshopSystemImpl`, the managers, `RepositoryManager` and its in-memory implementation, `Emails`, the exception types |
-| `app` | `WorkshopServerApplication`, `application.properties`, `application-dev.properties`, `log4j2.xml`, and the `workshop-server.jar` build |
+| `app` | `WorkshopServerApplication`, `ApiExceptionHandler`, `PageResponse`, `application.properties`, `application-dev.properties`, `log4j2.xml`, and the `workshop-server.jar` build |
 | `docs` | Images used by this README |

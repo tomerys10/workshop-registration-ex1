@@ -60,6 +60,21 @@ class WorkshopServerApplicationTest {
     }
 
     @Test
+    void anUnknownPathIsAProblemAnswer() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(
+                URI.create("http://localhost:" + port + "/api/nothing-here")).GET().build();
+
+        HttpResponse<String> response = HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(404, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("")
+                .startsWith("application/problem+json"), response.headers().toString());
+        assertTrue(response.body().contains("\"status\":404"), response.body());
+        assertTrue(response.body().contains("\"detail\""), response.body());
+    }
+
+    @Test
     void theWebServerAnswers() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create("http://localhost:" + port + "/actuator/health")).GET().build();
