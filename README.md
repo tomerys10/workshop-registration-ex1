@@ -443,7 +443,7 @@ The fourth exercise turns the program that starts and ends into a server
 that keeps running and is used over HTTP. This part is being built step by
 step. So far the project is built with Spring Boot, starts as a server, is
 configured with properties and a profile, answers every error in one form,
-and already serves the instructors and the workshops.
+and already serves the instructors, the workshops and the students.
 
 ### Spring Boot in the build
 
@@ -622,6 +622,24 @@ One rule changed with the API. Until now a workshop could be moved from one
 instructor to another. The contract says that the instructor of a workshop
 cannot be replaced, so `WorkshopManager` now rejects that with a conflict,
 and the answer is a 409.
+
+### Students over HTTP
+
+`StudentController` follows the same pattern. A new student is free and has
+no preferences, and the answer says so with `null` and empty lists.
+`GET /api/students` accepts `free`: `true` keeps the students that are in no
+team, `false` keeps the students that are in a team, and when it is absent
+every student is answered. A value that is not a boolean is a 400.
+
+`PUT /api/students/{id}/preferences` replaces the whole list. The list itself
+is required, and an empty list clears the preferences. The rules of the
+preferences stay in the system: the same workshop twice is a 400, and a
+workshop that does not exist is a 404, and in both cases the old preferences
+stay.
+
+`POST /api/students/import` is the bonus of the exercise and is not
+implemented yet, so it answers 501, in the same problem form as every other
+error.
 
 ---
 
